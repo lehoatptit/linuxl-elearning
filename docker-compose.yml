@@ -5,5 +5,8 @@ services:
     restart: unless-stopped
     # Chỉ mở trong máy. Nginx hoặc Traefik có sẵn sẽ chuyển tên miền vào cổng này.
     ports:
-      - "127.0.0.1:${PORT:-8088}:80"
+      - "127.0.0.1:${PORT:-8188}:80"
+    # Logs của Nginx nằm ở /app/linux-elearning/logs khi mã nguồn ở /app/linux-elearning/source.
+    volumes:
+      - "${LOG_DIR:-../logs}:/var/log/nginx"
     mem_limit: 128m

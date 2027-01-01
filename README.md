@@ -23,29 +23,47 @@ Nội dung 95 bài nằm trong `src/data/lo-trinh.json`.
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/lehoatptit/linuxl-elearning.git
-cd linuxl-elearning
-sudo DOMAIN=linux.tramsacgan.com EMAIL=email-cua-ban@example.com bash deploy/install.sh
+sudo mkdir -p /app/linux-elearning
+sudo git clone https://github.com/lehoatptit/linuxl-elearning.git /app/linux-elearning/source
+sudo DOMAIN=linux.tramsacgan.com EMAIL=email-cua-ban@example.com bash /app/linux-elearning/source/deploy/install.sh
 ```
 
 `EMAIL` dùng để đăng ký chứng chỉ Let's Encrypt. Khi chạy với `EMAIL`, bạn đồng ý điều khoản của Let's Encrypt. Bỏ trống thì website chạy bằng HTTP.
 
-Script cài Nginx và Certbot, tải Node.js 22 vào `/opt/linux-elearning`, build website rồi bật HTTPS. Nếu tường lửa UFW đang bật, script mở cổng 80 và 443. Nếu cổng 80 hoặc 443 đang có chương trình khác Nginx dùng, script dừng lại trước khi cài.
+Nếu tường lửa UFW đang bật, script mở cổng 80 và 443. Nếu cổng 80 hoặc 443 đang có chương trình khác Nginx dùng, script dừng lại trước khi cài.
 
-### Cập nhật
+### Thư mục ứng dụng
 
-```bash
-sudo bash deploy/update.sh
+```
+/app/linux-elearning/
+├── source/     mã nguồn, lấy từ GitHub
+├── current     liên kết tới bản đang chạy
+├── releases/   5 bản build gần nhất
+├── logs/       access.log, error.log, deploy.log
+├── config/     nginx.conf của website
+├── node/       Node.js dùng riêng cho việc build
+├── acme/       file xác thực khi gia hạn HTTPS
+└── cache/      bộ nhớ đệm của npm
 ```
 
-### Quay lại bản trước
+Vài file buộc phải nằm ngoài thư mục này vì hệ điều hành đọc ở chỗ cố định: liên kết và phần cấu hình chung trong `/etc/nginx`, lịch xoay log ở `/etc/logrotate.d/linux-elearning`, chứng chỉ ở `/etc/letsencrypt`, và lệnh tắt `/usr/local/bin/hoclinux`.
 
-Server giữ 5 bản gần nhất trong `/var/www/linux-elearning/releases`.
+Logs được xoay mỗi ngày, nén lại và giữ 30 lần gần nhất.
+
+### Vận hành
 
 ```bash
-ls /var/www/linux-elearning/releases
-sudo ln -sfn /var/www/linux-elearning/releases/TEN_BAN /var/www/linux-elearning/current
+sudo hoclinux status          # website, bản đang chạy, dung lượng, hạn HTTPS
+sudo hoclinux logs            # theo dõi lượt truy cập
+sudo hoclinux logs error      # theo dõi lỗi
+sudo hoclinux logs deploy     # lịch sử cập nhật
+sudo hoclinux update          # lấy mã mới, build và đưa lên
+sudo hoclinux releases        # các bản đang giữ
+sudo hoclinux rollback        # quay lại bản liền trước
+sudo hoclinux restart         # nạp lại Nginx
 ```
+
+Đừng sửa trực tiếp `config/nginx.conf`, vì lần chạy `install.sh` sau sẽ ghi đè. Hãy sửa các file trong `deploy/` rồi đẩy lên GitHub.
 
 ### Server đã có website khác
 
@@ -54,10 +72,14 @@ Nếu Nginx cài trực tiếp trên server đang giữ cổng 80 và 443, `inst
 Nếu cổng 80 và 443 thuộc về Docker, Traefik hoặc Nginx Proxy Manager, hãy chạy website bằng Docker:
 
 ```bash
-docker compose up -d --build
+cd /app/linux-elearning/source
+sudo docker compose up -d --build
+sed 's#__APP__#/app/linux-elearning#g' deploy/logrotate.conf | sudo tee /etc/logrotate.d/linux-elearning
 ```
 
-Website mở ở `127.0.0.1:8088`. Đổi cổng bằng `PORT=8090 docker compose up -d`. Sau đó trỏ `linux.tramsacgan.com` vào cổng này trong proxy có sẵn. Nếu proxy chạy trong container thì nó không thấy `127.0.0.1` của server: hãy nối service `web` vào cùng mạng Docker với proxy và trỏ tới `web:80`.
+Logs vẫn nằm trong `/app/linux-elearning/logs`. Lệnh `hoclinux` chỉ dùng cho cách cài bằng `install.sh`.
+
+Website mở ở `127.0.0.1:8188`. Đổi cổng bằng `PORT=8190 docker compose up -d`. Sau đó trỏ `linux.tramsacgan.com` vào cổng này trong proxy có sẵn. Nếu proxy chạy trong container thì nó không thấy `127.0.0.1` của server: hãy nối service `web` vào cùng mạng Docker với proxy và trỏ tới `web:80`.
 
 ## Phát triển
 

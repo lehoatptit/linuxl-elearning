@@ -1,37 +1,40 @@
 #!/usr/bin/env bash
-# Build lại website và đưa bản mới lên. Chạy: sudo bash deploy/update.sh
+# Build lại website và đưa bản mới lên. Nên gọi qua: sudo hoclinux update
 # Thêm --khong-pull để build đúng mã đang có, không lấy bản mới từ GitHub.
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Hãy chạy bằng sudo."; exit 1; }
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WEB=/var/www/linux-elearning
-NODE_DIR=/opt/linux-elearning/node
-CHU="$(stat -c %U "$REPO")"
-lam() { runuser -u "$CHU" -- env PATH="$NODE_DIR/bin:$PATH" "$@"; }
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+APP="$(dirname "$REPO")"
+CHU=hoclinux
+lam() { runuser -u "$CHU" -- env HOME="$APP/cache" PATH="$APP/node/bin:$PATH" "$@"; }
 
-[[ -x $NODE_DIR/bin/node ]] || { echo "Chưa có Node.js. Hãy chạy deploy/install.sh trước."; exit 1; }
-cd "$REPO"
+[[ -x $APP/node/bin/node ]] || { echo "Chưa có Node.js trong $APP/node. Hãy chạy deploy/install.sh trước."; exit 1; }
+exec 9>"$APP/cache/update.lock"
+flock -n 9 || { echo "Đang có một lần cập nhật khác chạy."; exit 1; }
 
-if [[ ${1:-} != --khong-pull ]]; then
-  lam git pull --ff-only
-fi
+chay() {
+  set -euo pipefail
+  echo "---- $(date '+%F %T') bắt đầu cập nhật"
+  cd "$REPO"
+  if [[ ${1:-} != --khong-pull ]]; then lam git pull --ff-only; fi
+  lam npm ci --no-audit --no-fund
+  lam npm run build
 
-lam npm ci --no-audit --no-fund
-lam npm run build
+  local ban
+  ban="$APP/releases/$(date +%Y%m%d-%H%M%S)"
+  cp -r dist "$ban"
+  chown -R root:root "$ban"
+  chmod -R u=rwX,go=rX "$ban"
+  # Đổi liên kết trong một bước để khách không gặp trang dở dang.
+  ln -sfn "$ban" "$APP/current.moi"
+  mv -T "$APP/current.moi" "$APP/current"
 
-BAN="$WEB/releases/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$WEB/releases"
-cp -r dist "$BAN"
-chown -R root:root "$BAN"
-chmod -R u=rwX,go=rX "$BAN"
-# Đổi liên kết trong một bước để khách không gặp trang dở dang.
-ln -s "$BAN" "$WEB/current.moi"
-mv -T "$WEB/current.moi" "$WEB/current"
+  # Giữ 5 bản gần nhất để quay lại khi cần.
+  find "$APP/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r | tail -n +6 |
+    while read -r cu; do rm -rf -- "${APP:?}/releases/$cu"; done
+  echo "$(date '+%F %T') đã đưa lên bản $(basename "$ban"), mã nguồn $(lam git rev-parse --short HEAD)"
+}
 
-# Giữ 5 bản gần nhất để quay lại khi cần.
-find "$WEB/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r | tail -n +6 |
-  while read -r cu; do rm -rf -- "${WEB:?}/releases/$cu"; done
-
-echo "Đã đưa lên bản $(basename "$BAN")."
+chay "$@" 2>&1 | tee -a "$APP/logs/deploy.log"
