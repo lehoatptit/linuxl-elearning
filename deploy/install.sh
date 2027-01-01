@@ -47,7 +47,7 @@ install -d -m 750 -o root -g adm "$APP/logs"
 id "$CHU" &>/dev/null || useradd --system --user-group --no-create-home --home-dir "$APP/cache" --shell /usr/sbin/nologin "$CHU"
 chown "$CHU:$CHU" "$APP/cache"
 if [[ $REPO != "$APP/source" && ! -e $APP/source ]]; then
-  git clone -q "$GIT_URL" "$APP/source"
+  git clone -q --single-branch "$GIT_URL" "$APP/source"
 fi
 [[ -f $APP/source/deploy/update.sh ]] || loi "$APP/source không phải mã nguồn của website này."
 # Mã nguồn thuộc một tài khoản không đăng nhập được, để npm không chạy bằng quyền root.
@@ -59,6 +59,7 @@ fi
 ln -sfn "$APP/source/deploy/hoclinux.sh" /usr/local/bin/hoclinux
 
 . "$REPO/deploy/api.sh"
+. "$REPO/deploy/may-ao.sh"
 
 if [[ ! -x $APP/node/bin/node ]]; then
   buoc "Tải Node.js 22 vào $APP/node, không ảnh hưởng Node có sẵn"
@@ -88,9 +89,7 @@ buoc "Build website"
 bash "$APP/source/deploy/update.sh" --khong-pull
 
 buoc "Cấu hình Nginx cho $DOMAIN"
-mkdir -p /etc/nginx/snippets
-install -m 644 "$REPO/deploy/nginx-map.conf" /etc/nginx/conf.d/linux-elearning-map.conf
-install -m 644 "$REPO/deploy/nginx-chung.conf" /etc/nginx/snippets/linux-elearning.conf
+nginx_chung || true
 SITE="$APP/config/nginx.conf"
 ap_dung() {
   sed "s#__DOMAIN__#$DOMAIN#g; s#__APP__#$APP#g" "$REPO/deploy/$1" > "$SITE"

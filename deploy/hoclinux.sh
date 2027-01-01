@@ -6,6 +6,7 @@ REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd -P)"
 APP="$(dirname "$REPO")"
 
 . "$REPO/deploy/api.sh"
+. "$REPO/deploy/may-ao.sh"
 
 huong_dan() {
   cat <<H
@@ -39,6 +40,7 @@ case "$1" in
     echo "Website:      $url trả về $ma"
     echo "Bản đang chạy: $(dang_chay)"
     echo "Dung lượng:   $(du -sh "$APP" | cut -f1), riêng logs $(du -sh "$APP/logs" | cut -f1)"
+    if [[ -f $APP/may-ao/$MAY_BAN/may.bin.zst ]]; then echo "Máy lab:      đã có bản $MAY_BAN"; else echo "Máy lab:      chưa tải. Chạy: sudo hoclinux update"; fi
     chung_chi="/etc/letsencrypt/live/$mien/fullchain.pem"
     if [[ -f $chung_chi ]]; then echo "HTTPS đến:    $(date -d "$(openssl x509 -enddate -noout -in "$chung_chi" | cut -d= -f2)" '+%F')"; fi
     if co_tai_khoan; then

@@ -1,0 +1,257 @@
+=== 104.1
+~ Máy chủ lưu trữ được gắn thêm một ổ mới. Nhóm cơ sở dữ liệu muốn một phân vùng ext4, nhóm video muốn một phân vùng XFS, và máy cần thêm swap. Bạn chuẩn bị ổ từ đầu.
+? Ổ mới có dung lượng 1,5 GB, chưa có gì trên đó. Tìm tên của nó bằng `lsblk`.
+? Cần ba phân vùng theo thứ tự: 400 MB ext4 nhãn `dulieu`, 500 MB XFS nhãn `video`, phần còn lại là swap.
+# Tìm ổ mới
+Ổ hệ thống `sda` có phân vùng đang gắn ở `/`. Ổ mới thì trống.
+$ lsblk
+# Chia phân vùng kiểu GPT
+MBR chỉ quản lý tới 2 TB và 4 phân vùng chính, GPT không có các giới hạn này. `fdisk` dùng được cả hai: `g` tạo bảng GPT, `n` thêm phân vùng, `t` đổi loại, `p` xem, `w` ghi. Với swap, chọn loại `swap`.
+$ sudo fdisk /dev/sdX
+# Tạo hệ thống file
+Mỗi loại có một lệnh `mkfs` riêng. Nhãn đặt bằng `-L`. ext4 là lựa chọn mặc định an toàn, XFS hợp với file lớn, VFAT để trao đổi với thiết bị khác, Btrfs có snapshot.
+$ sudo mkfs.ext4 -L ten-nhan /dev/sdX1
+$ sudo mkfs.xfs -L ten-nhan /dev/sdX2
+# Tạo và bật swap
+`mkswap` ghi định dạng, `swapon` bắt đầu dùng. Kiểm tra bằng `swapon --show`.
+$ sudo mkswap /dev/sdX3
+$ sudo swapon /dev/sdX3
+> Trong fdisk, ở câu hỏi Last sector, gõ +400M để chọn dung lượng.
+> Xem kết quả bằng lsblk -f, lệnh này hiện cả loại và nhãn.
+! XFS không thu nhỏ được, chỉ mở rộng được. Hãy chọn dung lượng cẩn thận.
+! `mkfs` lên cả ổ `/dev/sdX` thay vì phân vùng `/dev/sdX1` sẽ xóa luôn bảng phân vùng.
+=chuan-bi
+/opt/hoclinux/o-dia.sh moi 1536
+=kiem Ổ có bảng GPT và ba phân vùng
+udevadm settle; d=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="moi"{print $1}'); [[ $(blkid -p -o value -s PTTYPE $d) == gpt ]] || loi "$d chưa có bảng GPT."; n=$(lsblk -nro TYPE $d | grep -c part); [[ $n == 3 ]] || loi "$d có $n phân vùng."
+=kiem Phân vùng ext4 nhãn dulieu, khoảng 400 MB
+p=$(blkid -L dulieu) || loi "Chưa có hệ thống file nhãn dulieu."; [[ $(blkid -o value -s TYPE $p) == ext4 ]] || loi "$p không phải ext4."; s=$(($(blockdev --getsize64 $p) >> 20)); (( s > 370 && s < 430 )) || loi "$p có $s MB."
+=kiem Phân vùng XFS nhãn video, khoảng 500 MB
+p=$(blkid -L video) || loi "Chưa có hệ thống file nhãn video."; [[ $(blkid -o value -s TYPE $p) == xfs ]] || loi "$p không phải XFS."; s=$(($(blockdev --getsize64 $p) >> 20)); (( s > 470 && s < 530 )) || loi "$p có $s MB."
+=kiem Swap đang hoạt động
+d=$(lsblk -dno NAME,SERIAL | awk '$2=="moi"{print $1}'); swapon --show=NAME --noheadings | grep -q "/dev/${d}3" || loi "/dev/${d}3 chưa được bật làm swap."
+=giai
+lsblk
+o=/dev/$(lsblk -dno NAME,SIZE | awk '$2=="1.5G"{print $1}')
+# Đưa câu trả lời cho fdisk: bảng GPT, ba phân vùng, loại swap cho phân vùng 3
+printf 'g\nn\n\n\n+400M\nn\n\n\n+500M\nn\n\n\n\nt\n3\nswap\nw\n' | sudo fdisk "$o"
+sudo udevadm settle
+sudo mkfs.ext4 -q -L dulieu "${o}1"
+sudo mkfs.xfs -q -L video "${o}2"
+sudo mkswap "${o}3"
+sudo swapon "${o}3"
+lsblk -f "$o"
+swapon --show
+=== 104.2
+~ Ứng dụng báo "No space left on device" khi ghi vào /srv/cache, trong khi `df -h` cho thấy ổ còn hơn một nửa. Cùng lúc đó, một file ảnh ổ đĩa sao lưu bị hỏng sau khi mất điện và không gắn lên được.
+? Thư mục gặp lỗi là `/srv/cache`. Các file cũ trong `/srv/cache/phien` đã hết hạn, được phép xóa.
+? File ảnh ổ đĩa bị hỏng là `/srv/anh/kho.img`, định dạng ext4, hiện không gắn ở đâu.
+# So dung lượng và số inode
+Mỗi file dùng một inode. Rất nhiều file nhỏ có thể dùng hết inode dù dung lượng còn nhiều. `df -i` xem inode, `df -h` xem dung lượng.
+$ df -h /srv/cache
+$ df -i /srv/cache
+# Tìm nơi có nhiều file nhất
+`du --inodes` đếm inode theo thư mục. Xóa hàng loạt bằng `find ... -delete`, vì `rm *` có thể báo danh sách tham số quá dài.
+$ sudo du --inodes -d 1 /srv/cache
+# Kiểm tra và sửa lỗi
+Chỉ chạy `e2fsck` khi hệ thống file không được gắn. `-f` buộc kiểm tra, `-n` chỉ xem không sửa, `-y` trả lời "có" cho mọi câu hỏi.
+$ sudo e2fsck -fn /duong/dan/file.img
+$ sudo e2fsck -fy /duong/dan/file.img
+# Chỉnh tham số ext4
+`tune2fs -l` xem tham số, `-L` đặt nhãn, `-c` đặt số lần gắn trước khi tự kiểm tra, `-m` đặt phần trăm dành riêng cho root. Hãy đặt nhãn `kho` cho file ảnh.
+$ sudo tune2fs -l /duong/dan/file.img | head
+> Các file nằm trong thư mục phien có tên bắt đầu bằng sess_.
+> sudo find /srv/cache/phien -name 'sess_*' -delete
+! Chạy `e2fsck` trên ổ đang gắn có thể làm hỏng dữ liệu nặng hơn.
+! Xóa file mà tiến trình vẫn đang mở thì chỗ trống chưa được trả lại. Tìm bằng `lsof +L1`.
+=chuan-bi
+mkdir -p /srv/cache /srv/anh; truncate -s 40M /var/lib/cache.img; mkfs.ext4 -q -N 1024 -F /var/lib/cache.img; mount -o loop /var/lib/cache.img /srv/cache; mkdir /srv/cache/phien; echo quan-trong > /srv/cache/khoa.dat; cd /srv/cache/phien; seq -f 'sess_%04g' 1 1100 | xargs touch 2>/dev/null
+truncate -s 24M /srv/anh/kho.img; mkfs.ext4 -q -F /srv/anh/kho.img; mkdir -p /mnt/t; mount -o loop /srv/anh/kho.img /mnt/t; for i in $(seq 40); do echo "ban ghi $i" > /mnt/t/$i.txt; done; umount /mnt/t
+debugfs -w -R 'clri 20.txt' /srv/anh/kho.img 2>/dev/null; debugfs -w -R 'set_inode_field 30.txt links_count 7' /srv/anh/kho.img 2>/dev/null; debugfs -w -R 'set_super_value state 2' /srv/anh/kho.img 2>/dev/null; rmdir /mnt/t; true
+=kiem /srv/cache ghi được trở lại
+(echo thu > /srv/cache/.thu) 2>/dev/null || loi "Vẫn chưa tạo được file mới trong /srv/cache. $(df -i --output=iused,itotal /srv/cache | tail -1 | awk '{print "Đã dùng "$1"/"$2" inode."}')"; rm -f /srv/cache/.thu; [[ -f /srv/cache/khoa.dat ]] || loi "File khoa.dat đã bị xóa nhầm."
+n=$(ls /srv/cache/phien 2>/dev/null | wc -l); (( n < 200 )) || loi "Trong phien vẫn còn $n file cũ."
+=kiem File ảnh ổ đĩa đã sửa lỗi
+e2fsck -fn /srv/anh/kho.img >/dev/null 2>&1 || loi "e2fsck vẫn thấy lỗi trong kho.img."
+=kiem File ảnh có nhãn kho
+l="$(e2label /srv/anh/kho.img)"; [[ $l == kho ]] || loi "Nhãn hiện tại: ${l:-chưa có}."
+=giai
+df -h /srv/cache
+df -i /srv/cache
+sudo du --inodes -d 1 /srv/cache
+sudo find /srv/cache/phien -name 'sess_*' -delete
+df -i /srv/cache
+sudo e2fsck -fy /srv/anh/kho.img
+sudo tune2fs -L kho /srv/anh/kho.img
+sudo e2fsck -fn /srv/anh/kho.img
+=== 104.3
+~ Ổ dữ liệu của phòng thiết kế vẫn gắn tay mỗi lần máy khởi động lại. Tuần trước không ai nhớ gắn, và cả phòng ghi nhầm dữ liệu vào ổ hệ thống. Bạn cần cho ổ tự gắn vào /data.
+? Ổ dữ liệu dung lượng 600 MB, đã có hệ thống file ext4 và dữ liệu trên phân vùng 1. Không được định dạng lại.
+? Gắn vào `/data`, không cho chạy chương trình từ ổ này.
+# Xem UUID
+Tên như `/dev/sdb1` có thể đổi khi thêm ổ. UUID thì không. `blkid` và `lsblk -f` hiện UUID của từng phân vùng.
+$ lsblk -f
+$ sudo blkid /dev/sdX1
+# Gắn thử bằng tay
+Tạo điểm gắn rồi gắn thử để chắc chắn ổ đọc được. `findmnt` cho biết thứ gì đang gắn ở đâu. Gắn xong thì tháo ra bằng `umount`.
+$ sudo mkdir -p /data
+$ sudo mount /dev/sdX1 /data
+$ findmnt /data
+$ sudo umount /data
+# Khai báo trong /etc/fstab
+Sáu cột: thiết bị, điểm gắn, loại, tùy chọn, dump, thứ tự kiểm tra. Dùng `UUID=...` ở cột đầu. Tùy chọn `noexec` cấm chạy chương trình, `nofail` để máy vẫn khởi động được khi thiếu ổ này.
+$ sudo nano /etc/fstab
+# Thử trước khi khởi động lại
+`mount -a` gắn mọi dòng trong fstab chưa được gắn. `findmnt --verify` tìm lỗi trong file.
+$ sudo mount -a
+$ sudo findmnt --verify
+> Mẫu một dòng: UUID=xxxx /data ext4 defaults,noexec,nofail 0 2
+> Sau khi sửa fstab, chạy sudo systemctl daemon-reload để systemd đọc lại.
+! fstab sai có thể làm máy dừng ở chế độ khẩn cấp khi khởi động. Luôn chạy `mount -a` trước.
+! Gắn đè lên thư mục đang có file thì các file đó bị che đi, không mất, và hiện lại sau khi tháo.
+=chuan-bi
+d=$(/opt/hoclinux/o-dia.sh thietke 600); echo ',,L' | sfdisk -q --label gpt $d; udevadm settle; mkfs.ext4 -q -L thietke ${d}1; mkdir -p /mnt/t; mount ${d}1 /mnt/t; echo 'ban ve 2026' > /mnt/t/ban-ve.txt; umount /mnt/t; rmdir /mnt/t; cp /etc/fstab /root/fstab.goc
+=kiem fstab dùng UUID và có noexec
+u=$(blkid -s UUID -o value -L thietke); u=$(blkid -s UUID -o value $(blkid -L thietke)); l="$(grep -v '^#' /etc/fstab | grep -E '[[:space:]]/data[[:space:]]')"; [[ -n $l ]] || loi "Chưa có dòng nào trong fstab gắn vào /data."
+[[ $l == UUID=*$u* ]] || loi "Dòng /data chưa dùng đúng UUID của ổ."; [[ $l == *noexec* ]] || loi "Dòng /data chưa có noexec."
+=kiem Ổ đang gắn vào /data, dữ liệu còn nguyên
+mountpoint -q /data || loi "Chưa có gì gắn ở /data."; grep -q 'ban ve 2026' /data/ban-ve.txt 2>/dev/null || loi "Không thấy dữ liệu cũ trong /data."
+=kiem Tự gắn lại được từ fstab
+umount /data 2>/dev/null; o="$(mount -a 2>&1)" || loi "mount -a báo lỗi: $o"; mountpoint -q /data || loi "Tháo ra rồi chạy mount -a thì /data không gắn lại."; findmnt -no OPTIONS /data | grep -q noexec || loi "Ổ gắn mà không có noexec."
+=giai
+lsblk -f
+p=$(sudo blkid -L thietke)
+u=$(sudo blkid -s UUID -o value "$p")
+sudo mkdir -p /data
+echo "UUID=$u /data ext4 defaults,noexec,nofail 0 2" | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload
+sudo mount -a
+findmnt /data
+cat /data/ban-ve.txt
+=== 104.5
+~ Hai phòng thiết kế và nội dung dùng chung một thư mục. Hiện người này tạo file thì người kia không sửa được, và ai cũng xóa được file của nhau. Bạn cần đặt quyền cho đúng, chỉ bằng các quyền chuẩn của Linux.
+? Thư mục chung là `/srv/chung`, nhóm dùng chung là `bientap`. Hai tài khoản `ha` và `nam` đã thuộc nhóm này.
+? Thư mục nộp bài là `/srv/nop-bai`, mọi người đều ghi được.
+? Công cụ `/usr/local/bin/xem-hang-doi` phải chạy với quyền nhóm `hangdoi` để đọc được hàng đợi.
+# Ôn lại quyền số và quyền chữ
+`750` là chủ đủ quyền, nhóm đọc và vào được, người khác không có gì. Dạng chữ tiện khi chỉ đổi một phần, ví dụ `g+w` hay `o-rwx`.
+$ ls -ld /srv/chung /srv/nop-bai
+$ stat -c '%a %U:%G %n' /srv/chung
+# SGID trên thư mục
+Khi thư mục có SGID (số `2` ở đầu, hoặc `g+s`), file mới bên trong thuộc nhóm của thư mục chứ không phải nhóm chính của người tạo. Hãy để `/srv/chung` thuộc nhóm bientap, quyền `2770`.
+$ sudo chgrp bientap ten-thu-muc
+$ sudo chmod 2770 ten-thu-muc
+# Sticky bit
+Số `1` ở đầu, hoặc `+t`, làm cho chỉ chủ file mới xóa được file của mình, giống `/tmp`. Đặt `1777` cho `/srv/nop-bai`.
+$ ls -ld /tmp
+# umask
+umask là phần quyền bị bỏ đi khi tạo file. `022` cho ra file 644, `002` cho ra file 664, nhờ vậy nhóm sửa được. Thêm `umask 002` vào `~/.bashrc` của hocvien.
+$ umask
+# SUID và SGID trên chương trình
+Với file chạy được, SUID (`4`) chạy bằng quyền chủ sở hữu, SGID (`2`) chạy bằng quyền nhóm. Đặt nhóm hangdoi và quyền `2755` cho công cụ xem-hang-doi.
+> chown hoặc chgrp xóa luôn bit SUID và SGID của file. Hãy đổi nhóm trước, đặt quyền sau.
+> Thử bằng đúng người dùng: sudo -u ha touch /srv/chung/thu rồi ls -l.
+! Chữ `S` viết hoa trong `ls -l` nghĩa là có SUID hoặc SGID nhưng thiếu quyền `x`, nên bit đó không có tác dụng.
+! SUID không có tác dụng với script shell trên Linux, chỉ với chương trình biên dịch.
+=chuan-bi
+for g in bientap hangdoi; do getent group $g >/dev/null || groupadd $g; done; for u in ha nam; do id $u >/dev/null 2>&1 || useradd -m -s /bin/bash -G bientap $u; done
+mkdir -p /srv/chung /srv/nop-bai /var/spool/hang-doi; chown root:root /srv/chung; chmod 777 /srv/chung /srv/nop-bai; echo 'viec 1' > /var/spool/hang-doi/ds; chgrp -R hangdoi /var/spool/hang-doi; chmod 750 /var/spool/hang-doi; chmod 640 /var/spool/hang-doi/ds; cp /bin/cat /usr/local/bin/xem-hang-doi; chown root:root /usr/local/bin/xem-hang-doi; chmod 755 /usr/local/bin/xem-hang-doi
+=kiem Nhóm bientap dùng chung được /srv/chung
+d=/srv/chung; [[ $(stat -c %G $d) == bientap ]] || loi "$d đang thuộc nhóm $(stat -c %G $d)."; f=$d/.thu$$; sudo -u ha touch $f 2>/dev/null || loi "ha chưa tạo được file trong $d."; g=$(stat -c %G $f); rm -f $f; [[ $g == bientap ]] || loi "File do ha tạo thuộc nhóm $g, chưa tự thuộc bientap."
+! sudo -u nobody ls $d >/dev/null 2>&1 || loi "Người ngoài nhóm vẫn xem được $d."
+=kiem Trong /srv/nop-bai chỉ chủ file xóa được file của mình
+f=/srv/nop-bai/.thu$$; sudo -u ha touch $f 2>/dev/null || loi "ha không ghi được vào /srv/nop-bai."; if sudo -u nam rm -f $f 2>/dev/null; then loi "nam xóa được file của ha."; fi; rm -f $f
+=kiem umask của hocvien là 002
+m=$(vo hocvien umask); [[ $m == 0002 ]] || loi "Shell mới của hocvien có umask $m."
+=kiem Công cụ xem-hang-doi chạy bằng quyền nhóm hangdoi
+p=$(stat -c '%a %G' /usr/local/bin/xem-hang-doi); [[ $p == '2755 hangdoi' ]] || loi "Công cụ đang có quyền và nhóm: $p."; sudo -u nam /usr/local/bin/xem-hang-doi /var/spool/hang-doi/ds >/dev/null 2>&1 || loi "nam chạy công cụ mà chưa đọc được hàng đợi."
+=giai
+sudo chgrp bientap /srv/chung
+sudo chmod 2770 /srv/chung
+sudo chmod 1777 /srv/nop-bai
+echo 'umask 002' >> ~/.bashrc
+source ~/.bashrc
+umask
+sudo chgrp hangdoi /usr/local/bin/xem-hang-doi
+sudo chmod 2755 /usr/local/bin/xem-hang-doi
+ls -ld /srv/chung /srv/nop-bai /usr/local/bin/xem-hang-doi
+=== 104.6
+~ Mỗi lần ra bản mới, đội của bạn chép đè file lên bản đang chạy, nên khách gặp trang lỗi trong vài giây và không quay lại được bản cũ. Cách làm chuẩn là giữ từng bản trong thư mục riêng và trỏ một liên kết tới bản cần chạy.
+? Các bản nằm trong `/srv/app/ban/`. Bản mới nhất là `v3`. Liên kết đang chạy là `/srv/app/current`.
+? Trong `/srv/app/cau-hinh` có vài liên kết hỏng cần dọn.
+# Hai loại liên kết
+Liên kết mềm (`ln -s`) là một file nhỏ chứa đường dẫn, trỏ được tới thư mục và ổ khác, và hỏng khi đích biến mất. Liên kết cứng (`ln`) là tên thứ hai của cùng một inode, chỉ trong cùng một hệ thống file, không dùng cho thư mục.
+$ ls -l /srv/app
+$ readlink -f /srv/app/current
+# Đổi liên kết
+`-f` ghi đè liên kết cũ, `-n` xử lý liên kết tới thư mục như một file. Thiếu `-n` thì liên kết mới bị tạo bên trong thư mục đích.
+$ ln -sfn duong-dan-dich ten-lien-ket
+# Tìm liên kết hỏng
+`find -xtype l` tìm liên kết có đích không tồn tại. Xóa chúng, giữ lại các liên kết còn tốt.
+$ find /srv/app/cau-hinh -xtype l
+# Tạo liên kết cứng
+`ls -li` hiện số inode ở cột đầu và số tên trỏ tới nó ở cột thứ ba. Tạo `/srv/app/khoa-du-phong.txt` là liên kết cứng của `/srv/app/khoa.txt`.
+$ ls -li /srv/app
+> Dùng đường dẫn tương đối ban/v3 để liên kết vẫn đúng khi cả thư mục app được chuyển đi.
+> Thêm -delete vào sau lệnh find khi đã xem kỹ danh sách.
+! Gõ `rm current/` có dấu `/` ở cuối không xóa được liên kết. Hãy dùng `rm current`.
+! `cp` mặc định chép nội dung của đích chứ không chép liên kết. Dùng `cp -a` để giữ nguyên.
+=chuan-bi
+mkdir -p /srv/app/{ban/v1,ban/v2,ban/v3,cau-hinh}; for v in 1 2 3; do echo "ban $v" > /srv/app/ban/v$v/VERSION; done; cd /srv/app; ln -sfn ban/v2 current; echo khoa > khoa.txt; cd cau-hinh; echo a > chinh.conf; ln -s chinh.conf mac-dinh.conf; ln -s /srv/app/cu/web.conf web.conf; ln -s ../khong-co.conf phu.conf; chown -hR hocvien: /srv/app
+=kiem current trỏ tới bản mới
+[[ -L /srv/app/current ]] || loi "/srv/app/current không còn là liên kết mềm."; d=$(readlink -f /srv/app/current); [[ $d == /srv/app/ban/v3 ]] || loi "current đang trỏ tới $d."; [[ ! -e /srv/app/ban/v2/v3 && ! -L /srv/app/ban/v2/v3 ]] || loi "Có một liên kết thừa trong ban/v2, do thiếu -n."
+=kiem Không còn liên kết hỏng
+x=$(find /srv/app/cau-hinh -xtype l | xargs); [[ -z $x ]] || loi "Còn liên kết hỏng: $x"; [[ -L /srv/app/cau-hinh/mac-dinh.conf ]] || loi "Liên kết tốt mac-dinh.conf đã bị xóa nhầm."
+=kiem Hai file chung một inode
+[[ /srv/app/khoa.txt -ef /srv/app/khoa-du-phong.txt && ! -L /srv/app/khoa-du-phong.txt ]] || loi "khoa-du-phong.txt chưa phải liên kết cứng của khoa.txt."
+=giai
+cd /srv/app
+ln -sfn ban/v3 current
+cat current/VERSION
+find cau-hinh -xtype l
+find cau-hinh -xtype l -delete
+ln khoa.txt khoa-du-phong.txt
+ls -li
+cd ~
+=== 104.7
+~ Một thực tập sinh cài công cụ giám sát bằng cách giải nén tất cả vào /root và /tmp. Sau vài tuần không ai biết cấu hình nằm đâu, log nằm đâu. Bạn cần đưa từng file về đúng chỗ theo chuẩn FHS.
+? Các file đang nằm trong `/opt/lon-xon`: `giam-sat.conf`, `giam-sat.log`, `giam-sat.sh`.
+? Ở đâu đó trên máy còn một file tên `giam-sat.key` bị bỏ quên.
+# Chuẩn FHS
+`/etc` chứa cấu hình, `/var/log` chứa log, `/usr/local/bin` chứa chương trình do quản trị viên tự cài, `/opt` chứa phần mềm đóng gói riêng, `/tmp` là nơi tạm, có thể bị xóa bất cứ lúc nào. Chuyển ba file về đúng chỗ, script cần quyền chạy.
+$ man hier
+$ sudo mv file thu-muc-dich/
+# Tìm nhanh bằng chỉ mục
+`locate` tìm trong một cơ sở dữ liệu dựng sẵn nên rất nhanh, nhưng không thấy file mới tạo cho tới khi chạy `updatedb`. Cấu hình nằm ở `/etc/updatedb.conf`.
+$ sudo updatedb
+$ locate ten-file
+# Tìm lệnh và tài liệu
+`which` chỉ ra file được chạy, `type` biết cả bí danh và hàm, `whereis` tìm cả tài liệu và mã nguồn.
+$ whereis passwd
+$ type cd
+# Ghi lại kết quả
+Ghi đường dẫn đầy đủ của `giam-sat.key` vào `~/vi-tri.txt`.
+> Thư mục chứa giam-sat.key chỉ root đọc được, nên cần sudo locate.
+> Sau khi chuyển script, đặt quyền 755 và thử gõ giam-sat.sh từ thư mục khác.
+! Không đặt chương trình tự viết vào `/usr/bin`. Trình quản lý gói có thể ghi đè.
+! `updatedb` mặc định bỏ qua `/tmp` và `/var/spool`, nên `locate` không tìm thấy file ở đó.
+=chuan-bi
+mkdir -p /opt/lon-xon /usr/lib/cu/du-phong; cd /opt/lon-xon; echo 'chu_ky=60' > giam-sat.conf; echo 'bat dau' > giam-sat.log; printf '#!/bin/bash\necho "giam sat dang chay"\n' > giam-sat.sh; chmod 644 *; echo bi-mat > /usr/lib/cu/du-phong/giam-sat.key; chmod 700 /usr/lib/cu
+=kiem Cấu hình nằm trong /etc
+[[ -n $(find /etc -name giam-sat.conf -type f) ]] || loi "Chưa thấy giam-sat.conf trong /etc."; [[ ! -e /opt/lon-xon/giam-sat.conf ]] || loi "Vẫn còn bản cũ trong /opt/lon-xon."
+=kiem Log nằm trong /var/log
+[[ -n $(find /var/log -name giam-sat.log -type f) ]] || loi "Chưa thấy giam-sat.log trong /var/log."
+=kiem Script nằm trong /usr/local/bin và chạy được
+f=/usr/local/bin/giam-sat.sh; [[ -f $f ]] || loi "Chưa thấy $f."; sudo -u nobody $f >/dev/null 2>&1 || loi "Người dùng thường chưa chạy được $f."
+=kiem Tìm ra giam-sat.key
+grep -qx '/usr/lib/cu/du-phong/giam-sat.key' $U/vi-tri.txt 2>/dev/null || loi "~/vi-tri.txt chưa có đúng đường dẫn."
+=giai
+cd /opt/lon-xon
+sudo mv giam-sat.conf /etc/
+sudo mv giam-sat.log /var/log/
+sudo mv giam-sat.sh /usr/local/bin/
+sudo chmod 755 /usr/local/bin/giam-sat.sh
+cd ~
+giam-sat.sh
+sudo updatedb
+sudo locate giam-sat.key | tee ~/vi-tri.txt

@@ -1,0 +1,460 @@
+=== K1
+~ Bạn vừa vào làm và được cấp tài khoản trên máy chủ may01. Trưởng nhóm nhắn: "Mã nguồn dự án nằm trong /srv/du-an. Em vào đó, tạo giúp anh file da-den.txt để anh biết em vào được máy."
+? Thư mục dự án là `/srv/du-an`, bạn có quyền ghi trong đó.
+? Sau khi đăng nhập, bạn đứng ở thư mục nhà `/home/hocvien`.
+# Xem mình đang đứng ở đâu
+Linux chỉ có một cây thư mục, bắt đầu từ gốc `/`. Lệnh `pwd` in ra đường dẫn đầy đủ của nơi bạn đang đứng.
+$ pwd
+$ ls
+# Xem từ gốc xuống
+Thêm `-l` để xem chi tiết: dòng bắt đầu bằng `d` là thư mục, bắt đầu bằng `-` là file.
+$ ls /
+$ ls -l /srv
+# Di chuyển bằng đường dẫn tuyệt đối và tương đối
+Đường dẫn bắt đầu bằng `/` là tuyệt đối, đứng ở đâu gõ cũng đúng. Đường dẫn không có `/` ở đầu được tính từ nơi bạn đang đứng. `..` là thư mục cha, `~` là thư mục nhà.
+$ cd /usr/share
+$ cd ..
+$ cd ~
+# Vào thư mục dự án và tạo file
+Chuyển vào thư mục dự án, xem trong đó có gì, rồi dùng `touch` để tạo một file rỗng. Khi bấm Kiểm tra, bạn phải đang đứng trong thư mục đó.
+$ touch ten-file.txt
+> Gõ vài chữ đầu của đường dẫn rồi bấm phím Tab, shell sẽ điền nốt phần còn lại.
+> Lệnh cần dùng là cd với đường dẫn tuyệt đối tới thư mục dự án.
+! `cd srv/du-an` báo không có thư mục, vì thiếu dấu `/` ở đầu nên shell tìm trong thư mục hiện tại.
+! Linux phân biệt chữ hoa và chữ thường: `Da-den.txt` và `da-den.txt` là hai file khác nhau.
+=chuan-bi
+mkdir -p /srv/du-an/{src,tai-lieu}; echo "Du an website noi bo" > /srv/du-an/README; echo "print('xin chao')" > /srv/du-an/src/app.py
+chown -R hocvien: /srv/du-an
+=kiem Đứng đúng trong /srv/du-an
+p="$(pgrep -t hvc0 -x bash | head -1)"; d="$(readlink /proc/$p/cwd)"
+[[ $d == /srv/du-an ]] || loi "Terminal đang đứng ở $d."
+=kiem Tạo được file da-den.txt tại đó
+[[ -f /srv/du-an/da-den.txt ]] || loi "Chưa có file /srv/du-an/da-den.txt."
+=giai
+cd /srv/du-an
+touch da-den.txt
+pwd
+ls -l
+=== K2
+~ Thư mục tai-xuong của bạn có hơn 20 file lẫn lộn: ảnh, tài liệu và file tạm trình duyệt để lại. Bạn cần sắp xếp lại mà không làm mất file nào quan trọng.
+? File nằm trong `/home/hocvien/tai-xuong`.
+? Ảnh có đuôi `.jpg` hoặc `.png`. Tài liệu có đuôi `.pdf` hoặc `.docx`. File rác có đuôi `.tmp`.
+# Xem có những gì
+Ký tự `*` khớp với mọi chuỗi ký tự, nên `*.jpg` nghĩa là mọi file có đuôi .jpg. Luôn dùng `ls` thử mẫu trước khi chuyển hoặc xóa.
+$ cd ~/tai-xuong
+$ ls
+$ ls *.tmp
+# Tạo hai thư mục
+`mkdir` tạo thư mục, có thể ghi nhiều tên cùng lúc. Bạn cần thư mục `anh` và `tai-lieu` nằm ngay trong tai-xuong.
+$ mkdir thu-muc-1 thu-muc-2
+# Chuyển file vào đúng chỗ
+`mv` chuyển file, tham số cuối cùng là nơi đến. Có thể ghi nhiều mẫu trước nơi đến.
+$ mv *.txt *.csv noi-den/
+# Xóa file rác
+`rm` xóa hẳn, không có thùng rác. Thêm `-i` để được hỏi lại từng file.
+$ rm -i *.log
+> Một lệnh mv nhận được nhiều mẫu: mv *.jpg *.png anh/
+> Có một ảnh đuôi .PNG viết hoa. Mẫu *.png không khớp với nó.
+! Gõ `rm * .tmp` (thừa một dấu cách) sẽ xóa mọi file trong thư mục. Hãy chạy `ls` với đúng mẫu đó trước.
+! Nếu nơi đến của `mv` không tồn tại và chỉ có một file nguồn, file sẽ bị đổi tên thay vì được chuyển đi.
+=chuan-bi
+d=$U/tai-xuong; mkdir -p $d; cd $d
+for i in 1 2 3 4 5 6; do echo "anh $i" > anh-$i.jpg; done; for i in 1 2 3; do echo "man hinh $i" > man-hinh-$i.png; done; echo logo > LOGO.PNG
+for i in 1 2 3 4; do echo "hop dong $i" > hop-dong-$i.pdf; done; for i in 1 2; do echo "bien ban $i" > "bien-ban-$i.docx"; done
+for i in 1 2 3 4 5; do echo rac > tai-$i.tmp; done; chown -R hocvien: $d
+=kiem Ảnh nằm trong thư mục anh
+cd $U/tai-xuong; n=$(find anh -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.png' \) 2>/dev/null | wc -l)
+s="$(find . -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.png' \) -printf '%f ')"
+[[ $n == 10 ]] || loi "Thư mục anh có $n/10 ảnh. ${s:+Còn ở ngoài: $s}"
+=kiem Tài liệu nằm trong thư mục tai-lieu
+cd $U/tai-xuong; n=$(find tai-lieu -maxdepth 1 -type f \( -name '*.pdf' -o -name '*.docx' \) 2>/dev/null | wc -l)
+[[ $n == 6 ]] || loi "Thư mục tai-lieu có $n/6 tài liệu."
+=kiem File rác .tmp đã bị xóa
+n=$(find $U/tai-xuong -name '*.tmp' | wc -l); [[ $n == 0 ]] || loi "Còn $n file .tmp."
+=giai
+cd ~/tai-xuong
+mkdir -p anh tai-lieu
+mv *.jpg *.png *.PNG anh/
+mv *.pdf *.docx tai-lieu/
+rm *.tmp
+ls -R
+=== K3
+~ Ứng dụng bán hàng vừa ngừng hoạt động. File log dài 5.000 dòng, mở bằng cat thì trôi hết màn hình. Lập trình viên cần 20 dòng cuối và giờ chính xác xảy ra lỗi.
+? Log nằm ở `/var/log/ban-hang.log`. Mỗi dòng bắt đầu bằng ngày và giờ.
+? Dòng cần tìm là dòng `ERROR` cuối cùng trong file.
+# Đếm dòng trước khi mở
+Biết file dài bao nhiêu thì mới chọn được cách xem.
+$ wc -l /var/log/ban-hang.log
+# Xem từng trang
+Trong `less`: phím Space sang trang, `b` lùi trang, `G` tới cuối file, `?` rồi gõ chữ để tìm ngược lên, `q` để thoát.
+$ less /var/log/ban-hang.log
+# Xem phần đầu và phần cuối
+`head` in phần đầu, `tail` in phần cuối. Số dòng ghi sau `-n`. Với file đang được ghi, `tail -f` hiện dòng mới ngay khi có, bấm Ctrl+C để dừng.
+$ head -n 5 /var/log/ban-hang.log
+# Lưu kết quả vào file
+Dấu `>` ghi kết quả của lệnh vào file thay vì in ra màn hình. Hãy lưu 20 dòng cuối vào `~/loi.txt`. Sau đó ghi giờ của dòng ERROR cuối cùng, dạng giờ:phút:giây, vào `~/gio-loi.txt`.
+$ echo 08:30:00 > ~/vi-du.txt
+> tail -n 20 in ra 20 dòng cuối. Ghép với dấu > để lưu lại.
+> Trong less, bấm G để tới cuối file, gõ ?ERROR rồi Enter để tìm ngược lên.
+! `>` xóa nội dung cũ của file đích. Muốn ghi nối thêm thì dùng `>>`.
+! Đừng ghi kết quả vào chính file đang đọc: shell sẽ làm rỗng file đó trước khi lệnh kịp đọc.
+=chuan-bi
+awk 'BEGIN{srand(7); t=28800; for(i=1;i<=5000;i++){t+=int(rand()*8)+1; m="INFO  don hang " 10000+i " da xu ly"; if(i%611==0) m="ERROR khong ghi duoc don hang " 10000+i; if(i==4991) m="ERROR mat ket noi co so du lieu"; if(i>4991) m="WARN  thu ket noi lai lan " i-4991; printf "2026-12-30 %02d:%02d:%02d %s\n", t/3600, (t%3600)/60, t%60, m}}' > /var/log/ban-hang.log
+chmod 644 /var/log/ban-hang.log
+=kiem Chép đúng 20 dòng cuối ra loi.txt
+[[ -f $U/loi.txt ]] || loi "Chưa có file ~/loi.txt."
+cmp -s <(tail -n 20 /var/log/ban-hang.log) $U/loi.txt || loi "loi.txt có $(wc -l < $U/loi.txt) dòng, nội dung chưa khớp 20 dòng cuối."
+=kiem Ghi được giờ xảy ra lỗi
+[[ -f $U/gio-loi.txt ]] || loi "Chưa có file ~/gio-loi.txt."
+g=$(grep ERROR /var/log/ban-hang.log | tail -1 | cut -d' ' -f2); grep -qx "$g" $U/gio-loi.txt || loi "Giờ trong file chưa đúng với dòng ERROR cuối cùng."
+=giai
+tail -n 20 /var/log/ban-hang.log > ~/loi.txt
+cat ~/loi.txt
+# Dòng ERROR cuối cùng nằm trong 20 dòng này, giờ ở cột thứ hai
+grep ERROR ~/loi.txt | tail -n 1 | cut -d' ' -f2 > ~/gio-loi.txt
+cat ~/gio-loi.txt
+=== K4
+~ Ứng dụng nội bộ đang chạy ở cổng 3000, trùng với một phần mềm khác. Bạn cần đổi sang cổng 8080 trong file cấu hình. Quy định của đội là luôn giữ một bản sao trước khi sửa.
+? File cấu hình là `/srv/ung-dung/app.conf`, thuộc về tài khoản của bạn.
+? Có sẵn hai trình soạn thảo là `nano` và `vim`.
+# Đọc file trước khi sửa
+Tìm đúng dòng cần đổi. Thêm `-n` để hiện số dòng.
+$ cat -n /srv/ung-dung/app.conf
+# Sao lưu
+Chép sang tên có đuôi `.bak` trong cùng thư mục. Khi sửa hỏng, bạn chỉ cần chép ngược lại.
+$ cp ten-file ten-file.bak
+# Sửa bằng nano hoặc vim
+Với `nano`: sửa như bình thường, Ctrl+O rồi Enter để lưu, Ctrl+X để thoát. Với `vim`: bấm `i` để bắt đầu gõ, Esc khi gõ xong, rồi `:wq` để lưu và thoát, `:q!` để thoát không lưu.
+$ nano /srv/ung-dung/app.conf
+# Xem lại phần đã đổi
+`diff` in ra những dòng khác nhau giữa bản sao và bản mới. Chỉ nên thấy đúng một dòng thay đổi.
+$ diff /srv/ung-dung/app.conf.bak /srv/ung-dung/app.conf
+> Chỉ sửa dòng bắt đầu bằng port. Dòng db_port là cổng của cơ sở dữ liệu, giữ nguyên.
+> Lỡ sửa hỏng thì chép app.conf.bak đè lên app.conf rồi làm lại.
+! Sao lưu sau khi đã sửa thì bản .bak cũng chứa nội dung mới, không dùng để quay lại được.
+! Kẹt trong vim: bấm Esc vài lần rồi gõ `:q!` và Enter.
+=chuan-bi
+mkdir -p /srv/ung-dung; printf '# Cau hinh ung dung noi bo\nname = ban-hang\nhost = 127.0.0.1\nport = 3000\ndb_host = 127.0.0.1\ndb_port = 5432\nlog_level = info\n' > /srv/ung-dung/app.conf; chown -R hocvien: /srv/ung-dung
+=kiem Cổng trong app.conf là 8080
+f=/srv/ung-dung/app.conf; grep -Eq '^port *= *8080 *$' $f || loi "Dòng port hiện là: $(grep '^port' $f || echo 'không có')."
+grep -Eq '^db_port = 5432$' $f || loi "Dòng db_port đã bị sửa nhầm."
+=kiem Có bản sao app.conf.bak
+f=/srv/ung-dung/app.conf.bak; [[ -f $f ]] || loi "Chưa có file app.conf.bak trong /srv/ung-dung."
+grep -q '^port = 3000$' $f || loi "Bản sao không còn giữ cổng cũ 3000."
+=giai
+cd /srv/ung-dung
+cp app.conf app.conf.bak
+# Cách làm nhanh không cần mở trình soạn thảo
+sed -i 's/^port = 3000$/port = 8080/' app.conf
+diff app.conf.bak app.conf
+=== K5
+~ Kế toán báo mất file báo cáo quý 4. Họ nhớ tên có chữ "bao-cao-q4" nhưng không nhớ để ở đâu trong /srv. Cùng lúc đó ổ đĩa gần đầy và sếp muốn biết những file nào đang chiếm nhiều chỗ.
+? Tìm trong thư mục `/srv` và các thư mục con.
+? Kết quả cần có: bản báo cáo trong thư mục nhà, và danh sách file lớn trong `~/file-lon.txt`.
+# Tìm theo tên
+`find` đi qua mọi thư mục con. Đặt mẫu trong dấu nháy để shell không tự thay dấu `*`. Dùng `-iname` khi không chắc chữ hoa hay chữ thường.
+$ find /srv -iname '*hoa-don*'
+# Phân biệt các bản trùng tên
+Có thể có nhiều file giống tên. `ls -l` cho biết dung lượng và ngày sửa. File 0 byte thường là bản hỏng.
+$ ls -l /duong/dan/file
+# Chép về thư mục nhà
+Giữ nguyên tên file khi chép. Dấu `~` ở cuối là thư mục nhà của bạn.
+$ cp /duong/dan/file ~
+# Tìm theo dung lượng
+`-size +50M` nghĩa là lớn hơn 50 MB, `-type f` chỉ lấy file. Ghi danh sách đường dẫn vào `~/file-lon.txt`.
+$ find /srv -type f -size +10M
+> Chữ trong tên file có thể viết hoa. Hãy dùng -iname.
+> Một số thư mục chỉ root đọc được. Thêm sudo trước find để không bỏ sót.
+! Viết `find -name *.pdf` không có dấu nháy thì kết quả sai nếu thư mục hiện tại đã có file .pdf.
+! `-size 50M` chỉ tìm file đúng cỡ 50 MB. Cần dấu `+` để tìm file lớn hơn.
+=chuan-bi
+mkdir -p /srv/{ke-toan/2025,ke-toan/2026/luu-tam,kinh-doanh/mau,sao-luu/cu,video}; echo "mau bao cao" > /srv/kinh-doanh/mau/bao-cao-q3-2026.xlsx
+: > /srv/ke-toan/2026/bao-cao-q4-2026.xlsx; seq 1 400 | sed 's/^/dong so lieu /' > /srv/ke-toan/2026/luu-tam/Bao-Cao-Q4-2026.xlsx
+truncate -s 80M /srv/video/gioi-thieu.mp4; truncate -s 120M /srv/sao-luu/cu/web-2024.tar; truncate -s 49M /srv/video/ngan.mp4; truncate -s 65M /srv/sao-luu/kho.img; chmod 700 /srv/sao-luu/cu
+=kiem Chép được báo cáo về thư mục nhà
+f="$(find $U -maxdepth 1 -iname 'bao-cao-q4-2026.xlsx' | head -1)"; [[ -n $f ]] || loi "Chưa thấy bản báo cáo quý 4 trong thư mục nhà."
+cmp -s "$f" /srv/ke-toan/2026/luu-tam/Bao-Cao-Q4-2026.xlsx || loi "File đã chép không phải bản có nội dung."
+=kiem Liệt kê các file lớn hơn 50 MB
+f=$U/file-lon.txt; [[ -f $f ]] || loi "Chưa có ~/file-lon.txt."
+for x in /srv/video/gioi-thieu.mp4 /srv/sao-luu/cu/web-2024.tar /srv/sao-luu/kho.img; do grep -q "$x" $f || loi "Thiếu $x."; done
+! grep -q ngan.mp4 $f || loi "ngan.mp4 chỉ có 49 MB, không thuộc danh sách."
+=giai
+find /srv -iname '*bao-cao-q4*' -exec ls -l {} \;
+# Bản trong luu-tam có nội dung, bản kia 0 byte
+cp /srv/ke-toan/2026/luu-tam/Bao-Cao-Q4-2026.xlsx ~
+sudo find /srv -type f -size +50M > ~/file-lon.txt
+cat ~/file-lon.txt
+=== K6
+~ Khách phàn nàn không thanh toán được trong ngày 30/12. Quản lý hỏi một câu ngắn: "Hôm đó có bao nhiêu lỗi?" Log chứa dữ liệu của nhiều ngày và nhiều mức khác nhau.
+? Log nằm ở `/var/log/thanh-toan.log`. Dạng mỗi dòng: ngày, giờ, mức, nội dung.
+? Chỉ tính các dòng có mức `ERROR` của ngày `2026-12-30`.
+# Lọc dòng bằng grep
+`grep` in ra những dòng có chứa chuỗi cần tìm. Hãy xem thử vài dòng trước.
+$ head -n 3 /var/log/thanh-toan.log
+$ grep WARN /var/log/thanh-toan.log | head
+# Nối lệnh bằng ống dẫn
+Dấu `|` đưa kết quả của lệnh bên trái làm đầu vào cho lệnh bên phải. Nhờ vậy có thể lọc hai lần: lần đầu theo ngày, lần sau theo mức.
+$ grep 2026-12-29 /var/log/thanh-toan.log | grep WARN
+# Lưu các dòng đã lọc
+Ghi các dòng ERROR của ngày 30/12 vào `~/loi-30-12.txt`.
+# Đếm và ghi kết quả
+`wc -l` đếm số dòng. Ghi con số đếm được vào `~/ket-qua.txt`.
+$ wc -l < ten-file.txt
+> Trong nội dung của vài dòng INFO cũng có chữ "error" viết thường. grep phân biệt hoa thường nên ERROR không bắt các dòng đó.
+> Vài dòng WARN có nhắc tới chữ ERROR trong nội dung. Hãy tìm mức kèm khoảng trắng hai bên, hoặc đọc kỹ cột thứ ba.
+! `wc -l file` in cả số và tên file. Dùng `wc -l < file` để chỉ lấy số.
+! Dùng `grep -i` ở đây sẽ đếm thừa các dòng INFO.
+=chuan-bi
+awk 'BEGIN{srand(3); for(d=29;d<=31;d++) for(i=0;i<700;i++){t=i*120+int(rand()*100); r=rand(); m=r<0.06?"ERROR cong thanh toan khong phan hoi":r<0.12?"WARN  lan truoc bao ERROR, dang thu lai":r<0.2?"INFO  error_count=0, he thong on dinh":"INFO  giao dich thanh cong"; printf "2026-12-%d %02d:%02d:%02d %s\n", d, t/3600, (t%3600)/60, t%60, m}}' > /var/log/thanh-toan.log; chmod 644 /var/log/thanh-toan.log
+=kiem Lọc đúng các dòng ERROR
+f=$U/loi-30-12.txt; [[ -f $f ]] || loi "Chưa có ~/loi-30-12.txt."
+d=$(awk '$1=="2026-12-30" && $3=="ERROR"' /var/log/thanh-toan.log); cmp -s <(echo "$d") $f || loi "File có $(wc -l < $f) dòng, cần $(wc -l <<< "$d") dòng. Kiểm tra lại ngày và mức lỗi."
+=kiem Ghi đúng số lỗi vào ket-qua.txt
+f=$U/ket-qua.txt; [[ -f $f ]] || loi "Chưa có ~/ket-qua.txt."
+n=$(awk '$1=="2026-12-30" && $3=="ERROR"' /var/log/thanh-toan.log | wc -l); [[ $(grep -oE '[0-9]+' $f | head -1) == "$n" ]] || loi "Con số trong ket-qua.txt chưa đúng."
+=giai
+grep '^2026-12-30' /var/log/thanh-toan.log | grep ' ERROR ' | grep -v ' WARN ' > ~/loi-30-12.txt
+wc -l < ~/loi-30-12.txt > ~/ket-qua.txt
+cat ~/ket-qua.txt
+=== K7
+~ Website chậm bất thường từ sáng. Bạn nghi có vài địa chỉ IP gọi liên tục. Hãy lập danh sách 5 IP truy cập nhiều nhất để đội mạng xử lý.
+? Log truy cập nằm ở `/var/log/web-access.log`, theo định dạng của Nginx. IP là cột đầu tiên.
+? Kết quả ghi vào `~/top-ip.txt`, mỗi dòng gồm số lượt và IP.
+# Tách lấy cột IP
+`cut` tách theo một ký tự phân cách: `-d' '` là dấu cách, `-f1` là cột đầu. `awk '{print $1}'` cho kết quả tương tự và chịu được nhiều dấu cách liền nhau.
+$ head -n 3 /var/log/web-access.log
+$ cut -d' ' -f1 /var/log/web-access.log | head
+# Gom các dòng giống nhau
+`uniq -c` đếm các dòng giống nhau nằm liền kề, nên phải `sort` trước.
+$ printf 'b\na\nb\n' | sort | uniq -c
+# Sắp xếp theo số lượt
+`sort -n` so sánh theo giá trị số, `-r` đảo thành giảm dần.
+$ printf '9\n10\n2\n' | sort -rn
+# Lấy 5 dòng đầu và lưu lại
+Nối các bước thành một dòng lệnh, thêm `head -n 5` ở cuối rồi ghi vào `~/top-ip.txt`.
+> Thứ tự các lệnh: cut, sort, uniq -c, sort -rn, head.
+> Chạy từng đoạn một, thêm dần một lệnh sau dấu | để thấy dữ liệu thay đổi.
+! Quên `sort` trước `uniq -c` thì cùng một IP xuất hiện nhiều lần với số đếm nhỏ.
+! Dùng `sort -r` không có `-n` thì 9 đứng trước 10, vì so sánh theo chữ.
+=chuan-bi
+awk 'BEGIN{srand(11); split("203.0.113.50 198.51.100.23 203.0.113.9 192.0.2.77 198.51.100.200",a," "); split("410 275 190 120 96",c," "); for(k=1;k<=5;k++) for(i=0;i<c[k];i++) print rand(), a[k]; for(i=0;i<700;i++) print rand(), "10.0." int(rand()*4) "." int(rand()*200+1)}' | sort -n | awk '{s=NR*4; printf "%s - - [30/Dec/2026:%02d:%02d:%02d +0700] \"GET /san-pham/%d HTTP/1.1\" 200 %d \"-\" \"Mozilla/5.0\"\n", $2, 8+s/3600, (s%3600)/60, s%60, NR%90, 900+NR%700}' > /var/log/web-access.log; chmod 644 /var/log/web-access.log
+=kiem Danh sách 5 IP đứng đầu
+f=$U/top-ip.txt; [[ -f $f ]] || loi "Chưa có ~/top-ip.txt."
+[[ $(grep -c . $f) == 5 ]] || loi "File có $(grep -c . $f) dòng, cần đúng 5 dòng."
+for x in 203.0.113.50 198.51.100.23 203.0.113.9 192.0.2.77 198.51.100.200; do grep -qwF $x $f || loi "Thiếu IP $x."; done
+=kiem Thứ tự giảm dần theo số lượt
+f=$U/top-ip.txt; [[ -f $f ]] || loi "Chưa có ~/top-ip.txt."
+[[ "$(awk '{print $1, $2}' $f)" == $'410 203.0.113.50\n275 198.51.100.23\n190 203.0.113.9\n120 192.0.2.77\n96 198.51.100.200' ]] || loi "Mỗi dòng cần có số lượt rồi tới IP, xếp từ nhiều xuống ít."
+=giai
+cut -d' ' -f1 /var/log/web-access.log | sort | uniq -c | sort -rn | head -n 5 > ~/top-ip.txt
+cat ~/top-ip.txt
+=== K8
+~ Tối nay đội phát triển sẽ sửa website. Trước đó bạn phải sao lưu toàn bộ, và chứng minh bản sao lưu khôi phục được. Một bản sao lưu chưa từng mở thử thì chưa đáng tin.
+? Website nằm trong `/srv/website`.
+? Bản nén cần lưu ở `~/website.tar.gz`. Bản khôi phục để trong `~/khoi-phuc`.
+# Gói và nén thư mục
+`tar` gom nhiều file thành một. `c` là tạo, `z` là nén bằng gzip, `f` là tên file. Tùy chọn `-C` chuyển vào thư mục cha trước, nhờ vậy bản nén không chứa đường dẫn dài.
+$ tar -czf ~/vi-du.tar.gz -C /usr/share/doc .
+# Xem danh sách trong bản nén
+`t` chỉ liệt kê, không giải nén. Nếu lệnh báo lỗi thì file nén đã hỏng.
+$ tar -tzf ~/vi-du.tar.gz | head
+# Giải nén ra nơi khác
+`x` là giải nén. Tạo thư mục đích trước, rồi chỉ định bằng `-C`. Đừng giải nén đè lên bản đang chạy.
+$ mkdir ~/thu
+$ tar -xzf ~/vi-du.tar.gz -C ~/thu
+# So sánh với bản gốc
+`diff -r` so từng file trong hai thư mục. Không in ra gì nghĩa là giống hệt nhau.
+$ diff -r thu-muc-1 thu-muc-2
+> Gói từ thư mục cha: tar -czf ~/website.tar.gz -C /srv website
+> Sau khi giải nén, website nằm ở ~/khoi-phuc/website. So sánh đúng thư mục đó với /srv/website.
+! Viết `tar -cfz ten.tar.gz` thì tar hiểu z là tên file. Chữ `f` phải đứng cuối, ngay trước tên file.
+! Đặt bản sao lưu cùng ổ với dữ liệu gốc thì hỏng ổ là mất cả hai. Ngoài thực tế cần chép sang máy khác.
+=chuan-bi
+mkdir -p /srv/website/{css,images}; echo '<h1>Trang chu</h1>' > /srv/website/index.html; echo 'body{margin:0}' > /srv/website/css/style.css; head -c 200000 /dev/urandom > /srv/website/images/banner.jpg; echo 'RewriteEngine on' > /srv/website/.htaccess; chmod -R a+rX /srv/website
+=kiem File nén mở được
+f=$U/website.tar.gz; [[ -f $f ]] || loi "Chưa có ~/website.tar.gz."
+gzip -t $f 2>/dev/null || loi "File không phải dạng gzip hoặc đã hỏng."
+tar -tzf $f | grep -q index.html || loi "Trong bản nén không có index.html."
+=kiem Bản khôi phục giống hệt bản gốc
+d="$(find $U/khoi-phuc -name index.html -printf '%h\n' 2>/dev/null | head -1)"; [[ -n $d ]] || loi "Chưa thấy website trong ~/khoi-phuc."
+diff -r /srv/website "$d" >/dev/null || loi "Còn khác bản gốc: $(diff -rq /srv/website "$d" | head -1)"
+=giai
+tar -czf ~/website.tar.gz -C /srv website
+tar -tzf ~/website.tar.gz
+mkdir -p ~/khoi-phuc
+tar -xzf ~/website.tar.gz -C ~/khoi-phuc
+diff -r /srv/website ~/khoi-phuc/website && echo "Giống hệt"
+=== K9
+~ Đồng nghiệp vừa chép website mới lên máy chủ bằng tài khoản root. Từ lúc đó khách truy cập chỉ thấy lỗi 403 Forbidden. Bạn cần cho web server đọc được trang, nhưng không mở quyền quá rộng.
+? Website nằm trong `/srv/web`, do Nginx phục vụ ở `http://localhost`.
+? Nginx đọc file bằng tài khoản `www-data`, không phải chủ sở hữu của các file này.
+# Xác nhận lỗi
+`curl -I` chỉ lấy phần đầu của trả lời, đủ để thấy mã lỗi. Log của Nginx cho biết lý do.
+$ curl -I http://localhost
+$ sudo tail -n 3 /var/log/nginx/error.log
+# Đọc quyền
+Chín ký tự quyền chia làm ba nhóm: chủ sở hữu, nhóm, người khác. `r` là đọc, `w` là ghi, `x` trên thư mục là được đi vào. Thêm `-d` để xem chính thư mục thay vì nội dung của nó.
+$ ls -l /srv/web
+$ ls -ld /srv /srv/web
+# Đóng vai www-data để thử
+Cách chắc chắn nhất là thử đọc bằng đúng tài khoản đó.
+$ sudo -u www-data cat /srv/web/index.html
+# Sửa quyền
+Mỗi chữ số là tổng của r=4, w=2, x=1. Thư mục web thường để `755`, file để `644`. Đổi quyền file của root thì cần `sudo`.
+$ sudo chmod 755 ten-thu-muc
+$ sudo chmod 644 ten-file
+> Muốn vào được một thư mục thì người dùng cần quyền x trên thư mục đó.
+> /srv/web đang là 777, tức là ai cũng ghi được. Hãy giảm xuống 755.
+> Thư mục images thiếu quyền x cho người khác, còn index.html thiếu quyền r.
+! `chmod -R 777` làm hết lỗi 403 nhưng để mọi tài khoản trên máy sửa được website.
+! `chmod -R 644` lên cả thư mục sẽ lấy mất quyền x, và lỗi 403 quay lại.
+=chuan-bi
+mkdir -p /srv/web/images; echo '<h1>Xin chào</h1>' > /srv/web/index.html; echo anh > /srv/web/images/logo.png; chown -R root:root /srv/web
+chmod 777 /srv/web; chmod 744 /srv/web/images; chmod 600 /srv/web/index.html; chmod 644 /srv/web/images/logo.png
+printf 'server {\n listen 80 default_server;\n root /srv/web;\n index index.html;\n}\n' > /etc/nginx/sites-enabled/default; systemctl restart nginx; curl -s localhost >/dev/null; true
+=kiem www-data đọc được index.html
+sudo -u www-data test -r /srv/web/index.html || loi "www-data vẫn chưa đọc được index.html."
+[[ $(curl -s -o /dev/null -w '%{http_code}' localhost) == 200 ]] || loi "Website chưa trả về mã 200."
+=kiem www-data vào được thư mục images
+sudo -u www-data test -x /srv/web/images || loi "Thư mục images thiếu quyền x cho www-data."
+[[ $(curl -s -o /dev/null -w '%{http_code}' localhost/images/logo.png) == 200 ]] || loi "Chưa mở được images/logo.png."
+=kiem Người dùng khác không ghi được vào /srv/web
+x="$(find /srv/web -perm -o+w ! -type l | head -1)"; [[ -z $x ]] || loi "Người dùng khác vẫn ghi được vào $x."
+=giai
+sudo chmod 755 /srv/web /srv/web/images
+sudo chmod 644 /srv/web/index.html
+ls -l /srv/web
+curl -I http://localhost
+=== K10
+~ Lan là lập trình viên mới của nhóm dev. Bạn cần tạo tài khoản, đưa Lan vào nhóm và để cả nhóm cùng sửa được mã nguồn trong /srv/code.
+? Nhóm `dev` đã có sẵn. Thành viên hiện tại là `minh`.
+? Thư mục `/srv/code` hiện thuộc về root, nhóm dev chưa ghi được.
+# Xem tài khoản và nhóm
+Mỗi tài khoản có một nhóm chính và có thể thuộc nhiều nhóm phụ.
+$ id minh
+$ getent group dev
+# Tạo tài khoản
+`-m` tạo luôn thư mục nhà, `-s` chọn shell. Trên Debian, thiếu hai tùy chọn này thì người dùng không có thư mục nhà và nhận shell sh.
+$ sudo useradd -m -s /bin/bash ten-tai-khoan
+# Thêm vào nhóm
+`-aG` nghĩa là thêm vào nhóm phụ và giữ các nhóm cũ. Kiểm tra lại bằng `id`.
+$ sudo usermod -aG ten-nhom ten-tai-khoan
+# Cho nhóm ghi vào thư mục
+Đổi nhóm sở hữu bằng `chgrp`, rồi cho nhóm quyền ghi. Chữ số `2` ở đầu (SGID) làm file mới tạo trong đó tự thuộc về nhóm dev, nên mọi người sửa được của nhau.
+$ sudo chgrp ten-nhom thu-muc
+$ sudo chmod 2775 thu-muc
+> Thử bằng đúng tài khoản của Lan: sudo -u lan touch /srv/code/thu.txt
+> Người khác ngoài nhóm không nên có quyền ghi, nên đừng dùng 777.
+! `usermod -G dev lan` thiếu chữ `a` sẽ gỡ Lan khỏi mọi nhóm phụ khác.
+! Người đang đăng nhập phải đăng xuất rồi vào lại thì nhóm mới có hiệu lực.
+=chuan-bi
+getent group dev >/dev/null || groupadd dev; id minh >/dev/null 2>&1 || useradd -m -s /bin/bash -G dev minh; id lan >/dev/null 2>&1 && userdel -r lan 2>/dev/null
+mkdir -p /srv/code; echo 'print("noi bo")' > /srv/code/app.py; chown -R root:root /srv/code; chmod 755 /srv/code
+=kiem Tài khoản lan đã có
+id lan >/dev/null 2>&1 || loi "Chưa có tài khoản lan."
+[[ -d $(getent passwd lan | cut -d: -f6) ]] || loi "Lan chưa có thư mục nhà."
+=kiem lan thuộc nhóm dev
+id -nG lan 2>/dev/null | grep -qw dev || loi "Lan chưa thuộc nhóm dev."
+id -nG minh | grep -qw dev || loi "Minh đã bị gỡ khỏi nhóm dev."
+=kiem Nhóm dev ghi được vào /srv/code
+sudo -u minh bash -c 'touch /srv/code/.thu && rm /srv/code/.thu' 2>/dev/null || loi "Thành viên nhóm dev chưa ghi được vào /srv/code."
+[[ -z $(find /srv/code -maxdepth 0 -perm -o+w) ]] || loi "Người ngoài nhóm cũng ghi được vào /srv/code."
+=giai
+sudo useradd -m -s /bin/bash lan
+sudo usermod -aG dev lan
+id lan
+sudo chgrp dev /srv/code
+sudo chmod 2775 /srv/code
+ls -ld /srv/code
+=== K11
+~ Máy chủ nóng lên và website phản hồi chậm. Một script thống kê do ai đó chạy từ hôm qua bị lặp vô tận. Bạn cần dừng đúng nó mà không làm ngừng website.
+? Website nội bộ chạy bằng Python ở cổng 8000.
+? Script gây lỗi cũng chạy bằng tài khoản khác, nên cần `sudo` để dừng.
+# Xem tổng quan
+`top` cập nhật liên tục, tiến trình tốn CPU nhất nằm trên cùng. Bấm `q` để thoát.
+$ top
+# Lấy danh sách có sắp xếp
+`ps aux` liệt kê mọi tiến trình. Cột PID là số hiệu, cột %CPU là mức dùng CPU, cột COMMAND là lệnh đầy đủ.
+$ ps aux --sort=-%cpu | head -n 5
+# Nhìn kỹ trước khi dừng
+Nhiều tiến trình có thể cùng tên python3 hoặc bash. Xem dòng lệnh đầy đủ và cha của nó để chắc chắn.
+$ ps -o pid,ppid,user,etime,args -p SO_PID
+# Dừng nhẹ nhàng trước
+`kill PID` gửi tín hiệu TERM, chương trình được dọn dẹp rồi thoát. Chỉ dùng `kill -9` khi nó không phản hồi.
+$ sudo kill SO_PID
+> Tên script là thong-ke.sh. Dùng pgrep -af thong-ke để lấy PID.
+> Nếu kill thường không có tác dụng sau vài giây, tiến trình đang bỏ qua tín hiệu TERM. Lúc đó dùng kill -9.
+> Kiểm tra website còn sống bằng curl http://localhost:8000
+! `killall python3` hay `killall bash` dừng mọi tiến trình cùng tên, kể cả website.
+! Dùng `kill -9` ngay từ đầu có thể làm hỏng dữ liệu đang ghi dở.
+=chuan-bi
+mkdir -p /srv/noi-bo /opt/thong-ke; echo '<h1>Noi bo</h1>' > /srv/noi-bo/index.html
+printf '#!/bin/bash\ntrap "" TERM\nwhile :; do :; done\n' > /opt/thong-ke/thong-ke.sh; chmod 755 /opt/thong-ke/thong-ke.sh
+systemctl reset-failed 2>/dev/null; systemd-run -q --unit=web-noi-bo -p User=www-data python3 -m http.server 8000 -d /srv/noi-bo
+systemd-run -q --unit=thong-ke -p User=daemon -p SendSIGKILL=yes -p TimeoutStopSec=5 /bin/bash /opt/thong-ke/thong-ke.sh; cho 'curl -s localhost:8000 >/dev/null'
+=kiem Tiến trình ngốn CPU đã dừng
+! pgrep -f '^/bin/bash /opt/thong-ke/thong-ke.sh' >/dev/null || loi "thong-ke.sh vẫn đang chạy, PID $(pgrep -f '^/bin/bash /opt/thong-ke' | head -1)."
+=kiem Website vẫn chạy
+curl -s -m 5 localhost:8000 | grep -q 'Noi bo' || loi "Website ở cổng 8000 không còn trả lời."
+=giai
+ps aux --sort=-%cpu | head -n 5
+pid=$(pgrep -f '^/bin/bash /opt/thong-ke/thong-ke.sh')
+sudo kill "$pid"
+sleep 2
+# Tiến trình bỏ qua TERM nên phải dùng KILL
+ps -p "$pid" && sudo kill -9 "$pid"
+sleep 1
+curl http://localhost:8000
+=== K12
+~ Mỗi tối bạn đều gõ tay lệnh sao lưu, và có hôm gõ nhầm tên thư mục mà không biết. Hãy viết một script làm việc đó: bản nén có ngày trong tên, và báo lỗi rõ ràng khi thư mục nguồn không tồn tại.
+? Script lưu ở `~/sao-luu.sh`, nhận tham số là thư mục cần sao lưu.
+? Bản nén ghi vào `~/backup`, tên dạng `tên-thư-mục-2026-12-30.tar.gz`. Dữ liệu mẫu ở `/srv/du-lieu`.
+# Khung của một script
+Dòng đầu `#!/bin/bash` cho biết dùng shell nào. `$1` là tham số đầu tiên. Luôn đặt biến trong dấu nháy kép để tên có dấu cách không gây lỗi.
+$ nano ~/sao-luu.sh
+# Kiểm tra đầu vào
+`[ -d "$1" ]` đúng khi tham số là một thư mục. Dấu `!` đảo điều kiện. Thông báo lỗi nên ghi ra stderr bằng `>&2`, rồi thoát với mã khác 0.
+$ if [ ! -d "$1" ]; then
+$   echo "Không có thư mục: $1" >&2
+$   exit 1
+$ fi
+# Lấy ngày và đặt tên file
+`$(lệnh)` lấy kết quả của lệnh. `basename` lấy phần cuối của đường dẫn.
+$ date +%F
+$ basename /srv/du-lieu
+# Cho phép chạy rồi thử cả hai trường hợp
+`$?` là mã thoát của lệnh vừa chạy: 0 là thành công. Thử với thư mục đúng và với một tên không tồn tại.
+$ chmod +x ~/sao-luu.sh
+$ ~/sao-luu.sh /srv/du-lieu; echo $?
+$ ~/sao-luu.sh /khong/co; echo $?
+> Tạo thư mục đích trong script bằng mkdir -p ~/backup, chạy nhiều lần cũng không báo lỗi.
+> Tên file: ten="$(basename "$1")-$(date +%F).tar.gz"
+! Viết `ten = "abc"` có dấu cách quanh dấu bằng thì bash hiểu `ten` là một lệnh.
+! Thiếu `exit 1` thì script in lỗi xong vẫn chạy tiếp và tạo ra một bản sao lưu rỗng.
+=chuan-bi
+mkdir -p /srv/du-lieu; seq 1 500 > /srv/du-lieu/khach.csv; seq 1 50 > /srv/du-lieu/don.csv; chmod -R a+rX /srv/du-lieu
+=kiem Script tạo file nén có ngày trong tên
+f=$U/sao-luu.sh; [[ -x $f ]] || loi "Chưa có ~/sao-luu.sh, hoặc file chưa có quyền chạy."
+t=$(mktemp -d); mkdir $t/thu-nghiem; echo ok > $t/thu-nghiem/a; chmod -R a+rX $t; su - hocvien -c "$f $t/thu-nghiem" >/dev/null 2>&1
+k=$(find $U/backup -name "thu-nghiem*$(date +%F)*.gz" 2>/dev/null | head -1); [[ -n $k ]] || loi "Chạy thử với thư mục thu-nghiem không thấy bản nén có ngày $(date +%F) trong ~/backup."
+tar -tzf "$k" | grep -q 'a$' || loi "Bản nén không chứa dữ liệu."
+=kiem Báo lỗi khi thư mục nguồn không tồn tại
+f=$U/sao-luu.sh; [[ -x $f ]] || loi "Chưa có script."
+o="$(su - hocvien -c "$f /khong/co/that" 2>&1)"; m=$?; [[ $m != 0 ]] || loi "Script trả mã 0 dù thư mục không tồn tại."
+[[ -n $o ]] || loi "Script không in ra thông báo nào."; [[ -z $(find $U/backup -name 'that*' 2>/dev/null) ]] || loi "Script vẫn tạo bản nén rỗng."
+=giai
+cat > ~/sao-luu.sh <<'X'
+#!/bin/bash
+nguon="$1"
+if [ ! -d "$nguon" ]; then
+  echo "Không có thư mục: $nguon" >&2
+  exit 1
+fi
+mkdir -p ~/backup
+ten="$(basename "$nguon")-$(date +%F).tar.gz"
+tar -czf ~/backup/"$ten" -C "$(dirname "$nguon")" "$(basename "$nguon")"
+echo "Đã tạo ~/backup/$ten"
+X
+chmod +x ~/sao-luu.sh
+~/sao-luu.sh /srv/du-lieu
+~/sao-luu.sh /khong/co || echo "Mã thoát $?"

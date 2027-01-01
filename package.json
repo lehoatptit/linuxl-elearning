@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "server": "node --env-file=.env server/index.js",
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "lab:dong-bo": "node scripts/dong-bo-lab.js",
+    "lab:thu": "node scripts/thu-lab.mjs"
   },
   "engines": {
     "node": ">=22.12"
@@ -21,6 +23,9 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.4.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "v86": "0.5.553",
     "vite": "^8.4.6"
   }
 }

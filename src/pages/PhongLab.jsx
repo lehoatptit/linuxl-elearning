@@ -1,817 +1,613 @@
-import { Component } from 'react';
-import oDia from '../assets/o-dia.webp';
+import { useEffect, useRef, useState } from 'react';
+import { dongBo, docMay, luuTienDo } from '../api.js';
+import { CHANG } from '../data/index.js';
+import '@xterm/xterm/css/xterm.css';
 import '../styles/phong-lab.css';
 
-const FS = () => ({
-  '/': { d: 1, m: 0o755 },
-  '/srv': { d: 1, m: 0o755 },
-  '/srv/web': { d: 1, m: 0o777 },
-  '/srv/web/images': { d: 1, m: 0o744 },
-  '/srv/web/index.html': { m: 0o600, c: '<h1>Xin chào</h1>' },
-  '/srv/web/images/logo.png': { m: 0o644, c: '(file ảnh)' },
-  '/home': { d: 1, m: 0o755 },
-  '/home/hocvien': { d: 1, m: 0o755, u: 'hocvien' },
-});
-const HI = [
-  { t: 'Máy của bạn đã sẵn sàng. Đây là terminal mô phỏng.', c: '#94a3b8' },
-  { t: 'Gõ help để xem các lệnh dùng được.', c: '#94a3b8' },
-];
-const HINT = [
-  'Xem quyền hiện tại bằng ls -l /srv/web',
-  'Muốn vào được một thư mục thì cần quyền x.',
-  'Lời giải: sudo chmod 755 /srv/web /srv/web/images và sudo chmod 644 /srv/web/index.html',
-];
-const str = (n) =>
-  (n.d ? 'd' : '-') +
-  [6, 3, 0]
-    .map((s) => {
-      const b = (n.m >> s) & 7;
-      return (b & 4 ? 'r' : '-') + (b & 2 ? 'w' : '-') + (b & 1 ? 'x' : '-');
-    })
-    .join('');
-export default class PhongLab extends Component {
-  constructor(p) {
-    super(p);
-    this.state = this.fresh();
-    this.boxEl = { current: null };
-    this.inEl = { current: null };
-    this.hist = [];
-    this.hi = 0;
-  }
-  fresh() {
-    return {
-      fs: FS(),
-      cwd: '/home/hocvien',
-      log: HI,
-      val: '',
-      res: null,
-      h: 0,
-      boot: false,
-      win: false,
-      left: 45 * 60,
-      chk: false,
-    };
-  }
-  componentDidMount() {
-    this.iv = setInterval(() => this.setState((s) => ({ left: Math.max(0, s.left - 1) })), 1000);
-  }
-  componentWillUnmount() {
-    clearInterval(this.iv);
-    clearTimeout(this.t);
-  }
-  componentDidUpdate(_, o) {
-    const b = this.boxEl.current;
-    if (b && o && o.log !== this.state.log) b.scrollTop = b.scrollHeight;
-  }
-  reset() {
+const BAI = CHANG.flatMap((s) => s.topics.flatMap((t) => t.ls));
+const chonBai = () => {
+  const c = new URLSearchParams(location.search).get('bai');
+  return BAI.find((l) => l.c === c);
+};
+const tiepTheo = () => {
+  const xong = new Set(docMay()?.done || []);
+  return BAI.find((l) => !xong.has(l.c)) || BAI[0];
+};
+const phutGiay = (ms) => {
+  const s = (ms / 1000) | 0;
+  return s < 60 ? `${s} giây` : `${(s / 60) | 0} phút ${s % 60} giây`;
+};
+// Chữ trong dấu ` ` là lệnh hoặc tên file.
+const Chu = ({ children }) =>
+  children.split(/(`[^`]+`)/).map((x, i) => (x[0] === '`' ? <code key={i}>{x.slice(1, -1)}</code> : x));
+
+const Dau = ({ loai }) => (
+  <svg className={'dau ' + loai} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+    <circle cx="10" cy="10" r="8.5" />
+    {loai === 'dat' && <path d="M6 10.3l2.7 2.7L14 7.6" />}
+    {loai === 'truot' && <path d="M7 7l6 6M13 7l-6 6" />}
+  </svg>
+);
+
+const LOI_MAY = {
+  'chua-co-may': 'Máy lab chưa được tải về server. Người quản trị cần chạy: sudo hoclinux update',
+  'loi-tai': 'Chưa tải được máy lab. Hãy kiểm tra mạng rồi thử lại.',
+};
+
+// Terminal và vòng đời của máy. Mỗi lần tạo lại máy là một lần bật mới.
+function useMay(lab, khung) {
+  const [tt, datTT] = useState({ buoc: 'tat' }); // tat | tai | chuan-bi | chay | loi
+  const may = useRef(null);
+  const lan = useRef(0);
+  const term = useRef(null);
+  const daGo = useRef(false);
+
+  async function bat() {
+    const nay = ++lan.current;
+    const con = () => lan.current === nay;
+    datTT({ buoc: 'tai', p: 0, luc: Date.now() });
+    daGo.current = false;
+    await may.current?.tat().catch(() => {});
+    may.current = null;
     try {
-      localStorage.removeItem('hoclinux-403');
-    } catch (e) {}
-    this.setState({
-      ...this.fresh(),
-      boot: true,
-      log: [{ t: 'Đang xóa máy cũ và tạo máy mới...', c: '#94a3b8' }],
-    });
-    clearTimeout(this.t);
-    this.t = setTimeout(() => this.setState({ boot: false, log: HI }), 1800);
-  }
-  abs(p) {
-    if (p === '~') p = '/home/hocvien';
-    if (p[0] !== '/') p = this.state.cwd + '/' + p;
-    const o = [];
-    p.split('/').forEach((x) => {
-      if (x === '..') o.pop();
-      else if (x && x !== '.') o.push(x);
-    });
-    return '/' + o.join('/');
-  }
-  tests(fs) {
-    const w = fs['/srv/web'].m,
-      i = fs['/srv/web/images'].m,
-      h = fs['/srv/web/index.html'].m,
-      top = w & 1;
-    const open = Object.keys(fs).filter((k) => k.startsWith('/srv/web') && fs[k].m & 2);
-    return [
-      top && h & 4
-        ? ''
-        : !top
-          ? 'www-data không vào được /srv/web vì thiếu quyền x.'
-          : 'File đang thiếu quyền đọc cho người dùng khác.',
-      top && i & 1
-        ? ''
-        : !top
-          ? 'www-data bị chặn từ thư mục cha /srv/web.'
-          : 'Thư mục images đang thiếu quyền x cho người dùng khác.',
-      open.length ? 'Người dùng khác vẫn ghi được vào ' + open[0] + '.' : '',
-    ];
-  }
-  exec(line) {
-    const out = [],
-      say = (t, c) => out.push({ t, c: c || '#cbd6e6' }),
-      err = (t) => say(t, '#ff9a8a');
-    let a = line.trim().split(/\s+/),
-      fs = this.state.fs,
-      cwd = this.state.cwd;
-    const root = a[0] === 'sudo';
-    if (root) a = a.slice(1);
-    const c = a[0],
-      fl = a
-        .slice(1)
-        .filter((x) => x[0] === '-' && c !== 'chmod')
-        .join(''),
-      ar = a.slice(1).filter((x) => x[0] !== '-' || c === 'chmod');
-    const no = (p) => err(`${c}: không có file hoặc thư mục '${p}'`);
-    if (!c) {
-      if (root) err('Cách dùng: sudo <lệnh>');
-    } else if (c === 'clear') return { log: [] };
-    else if (c === 'help') say('ls  cd  pwd  cat  chmod  sudo  whoami  curl localhost  clear');
-    else if (c === 'pwd') say(cwd);
-    else if (c === 'whoami') say(root ? 'root' : 'hocvien');
-    else if (c === 'cd') {
-      const p = this.abs(ar[0] || '~');
-      if (!fs[p]) no(ar[0]);
-      else if (!fs[p].d) err(`cd: '${ar[0]}' không phải thư mục`);
-      else cwd = p;
-    } else if (c === 'ls') {
-      (ar.length ? ar : ['.']).forEach((q) => {
-        const p = this.abs(q),
-          n = fs[p];
-        if (!n) return no(q);
-        if (n.d && n.m & 4 && !(n.m & 1) && !root && !fl.includes('d'))
-          return err(`ls: không vào được '${q}', thiếu quyền x`);
-        if (n.d && !(n.m & 4) && !root && !n.u && !fl.includes('d'))
-          return err(`ls: không mở được '${q}', bị từ chối quyền`);
-        const kids =
-          n.d && !fl.includes('d')
-            ? Object.keys(fs)
-                .filter((k) => k !== '/' && (k.slice(0, k.lastIndexOf('/')) || '/') === p)
-                .sort()
-            : [p];
-        const row = (k, name) => {
-          const u = fs[k].u || 'root';
-          return `${str(fs[k])} ${u.padEnd(7)} ${u.padEnd(7)} ${name}`;
-        };
-        const nm = (k) => (kids[0] === p ? q : k.split('/').pop());
-        if (fl.includes('l')) {
-          if (fl.includes('a') && n.d && kids[0] !== p) say(row(p, '.'));
-          kids.forEach((k) => say(row(k, nm(k))));
-        } else if (kids.length) say(kids.map(nm).join('  '));
+      const [{ Terminal }, { FitAddon }, { bat: moMay, DAU }] = await Promise.all([
+        import('@xterm/xterm'),
+        import('@xterm/addon-fit'),
+        import('../may-ao.js'),
+      ]);
+      await document.fonts?.load("15px 'JetBrains Mono Variable'").catch(() => {});
+      if (!con()) return;
+      term.current?.dispose();
+      const t = new Terminal({
+        fontFamily: "'JetBrains Mono Variable', monospace",
+        fontSize: innerWidth < 600 ? 13 : 15,
+        lineHeight: 1.25,
+        cursorBlink: true,
+        scrollback: 3000,
+        disableStdin: true,
+        theme: {
+          background: '#060a11',
+          foreground: '#dbe4f0',
+          cursor: '#eef3fa',
+          selectionBackground: '#33496e',
+        },
       });
-    } else if (c === 'cat') {
-      if (!ar.length) err('Cách dùng: cat <file>');
-      ar.forEach((q) => {
-        const p = this.abs(q),
-          n = fs[p];
-        if (!n) no(q);
-        else if (n.d) err(`cat: '${q}' là thư mục`);
-        else if (
-          !root &&
-          (!(n.m & 4) ||
-            (p.startsWith('/srv/web') && !(fs['/srv/web'].m & 1)) ||
-            (p.includes('/images/') && !(fs['/srv/web/images'].m & 1)))
-        )
-          err(`cat: '${q}': bị từ chối quyền`);
-        else say(n.c);
+      const vua = new FitAddon();
+      t.loadAddon(vua);
+      t.open(khung.current);
+      term.current = t;
+      t.vua = () => {
+        if (!khung.current?.clientHeight) return;
+        vua.fit();
+        may.current?.co(t.cols, t.rows);
+      };
+      vua.fit();
+      let hien = false;
+      const m = await moMay({
+        onTai: (p) => con() && datTT((s) => (s.buoc === 'tai' ? { ...s, p } : s)),
+        onRa: (b) => hien && con() && t.write(b),
       });
-    } else if (c === 'chmod') {
-      const rec = ar.filter((x) => x === '-R').length,
-        [mode, ...fsx] = ar.filter((x) => x !== '-R');
-      const sym = mode && mode.split(',').map((x) => x.match(/^([ugoa]*)([+=-])([rwx]*)$/));
-      if (!mode || !fsx.length) err('Cách dùng: chmod 644 <file>');
-      else if (!/^0?[0-7]{3}$/.test(mode) && !sym.every(Boolean)) err(`chmod: chế độ '${mode}' không hợp lệ`);
-      else {
-        fs = { ...fs };
-        fsx.forEach((q) => {
-          const p = this.abs(q);
-          if (!fs[p]) return no(q);
-          Object.keys(fs)
-            .filter((k) => k === p || (rec && k.startsWith(p === '/' ? '/' : p + '/')))
-            .forEach((k) => {
-              if (!root && fs[k].u !== 'hocvien')
-                return err(`chmod: không đổi được quyền của '${k}'. Thử thêm sudo`);
-              let m = fs[k].m;
-              if (/^\d+$/.test(mode)) m = parseInt(mode, 8);
-              else
-                sym.forEach(([, w, op, r]) => {
-                  const b = [...r].reduce((s, x) => s | { r: 4, w: 2, x: 1 }[x], 0);
-                  [...(!w || w.includes('a') ? 'ugo' : w)].forEach((z) => {
-                    const s = { u: 6, g: 3, o: 0 }[z];
-                    m = op === '+' ? m | (b << s) : op === '-' ? m & ~(b << s) : (m & ~(7 << s)) | (b << s);
-                  });
-                });
-              fs[k] = { ...fs[k], m };
-            });
-        });
+      if (!con()) return void m.tat();
+      may.current = m;
+      datTT({ buoc: 'chuan-bi', luc: Date.now() });
+      m.co(t.cols, t.rows);
+      await m.chay(`date -s @${(Date.now() / 1000) | 0}`);
+      if (lab.chuanBi) {
+        const r = await m.chay(DAU + lab.chuanBi);
+        if (r.ma === 124) throw new Error('cham');
       }
-    } else if (c === 'curl') {
-      const ok = !this.tests(fs)[0];
-      say(ok ? 'HTTP/1.1 200 OK' : 'HTTP/1.1 403 Forbidden', ok ? '#7fe0ae' : '#ff9a8a');
-      if (ok) say(fs['/srv/web/index.html'].c);
-    } else err(`${c}: terminal mô phỏng chưa có lệnh này. Gõ help để xem danh sách`);
-    return { fs, cwd, out };
-  }
-  run(line) {
-    if (this.state.boot) return;
-    if (line.trim()) {
-      this.hist.push(line);
+      if (!con()) return;
+      hien = true;
+      t.options.disableStdin = false;
+      t.onData((d) => {
+        daGo.current = true;
+        m.go(d);
+      });
+      m.go('\x0c'); // vẽ lại dấu nhắc
+      datTT({ buoc: 'chay', luc: Date.now() });
+      t.focus();
+    } catch (e) {
+      if (con())
+        datTT({ buoc: 'loi', loi: LOI_MAY[e.message] || 'Máy lab chưa khởi động được. Hãy thử lại.' });
     }
-    this.hi = this.hist.length;
-    const ps = this.ps(),
-      r = this.exec(line);
-    if (r.log) return this.setState({ log: [], val: '' });
-    this.setState({
-      fs: r.fs,
-      cwd: r.cwd,
-      val: '',
-      res: r.fs !== this.state.fs ? null : this.state.res,
-      log: [...this.state.log, { p: ps + ' ', t: line, c: '#fff' }, ...r.out].slice(-200),
-    });
-  }
-  ps() {
-    return 'hocvien@web01:' + this.state.cwd.replace('/home/hocvien', '~') + '$';
-  }
-  values() {
-    const S = this.state,
-      T = this.tests(S.fs),
-      up = !T[0],
-      p2 = (n) => String(n).padStart(2, '0');
-    return {
-      clock: p2((S.left / 60) | 0) + ':' + p2(S.left % 60),
-      reset: () => this.reset(),
-      code: {
-        padding: '2px 7px',
-        borderRadius: 6,
-        background: '#1b273a',
-        font: "15px 'JetBrains Mono Variable', monospace",
-      },
-      reqs: [
-        'www-data đọc được index.html',
-        'www-data vào được thư mục images',
-        'Người dùng khác không ghi được vào /srv/web',
-      ].map((t, i) => {
-        const r = S.res,
-          bad = r && r[i],
-          ok = r && !r[i];
-        return {
-          t,
-          st: ok ? 'Đạt' : bad ? 'Chưa đạt' : '',
-          why: bad || '',
-          fill: ok ? '#2460f0' : 'transparent',
-          line: ok ? '#2460f0' : bad ? '#ff9a8a' : '#70819b',
-          tick: ok ? '#fff' : 'transparent',
-          cross: bad ? '#ff9a8a' : 'transparent',
-          stc: ok ? '#7fe0ae' : '#ff9a8a',
-        };
-      }),
-      check: () => {
-        if (S.chk || S.boot) return;
-        this.setState({ chk: true, res: null });
-        clearTimeout(this.t);
-        this.t = setTimeout(() => {
-          const r = this.tests(this.state.fs);
-          if (r.every((x) => !x))
-            try {
-              localStorage.setItem('hoclinux-403', '1');
-            } catch (e) {}
-          this.setState({ chk: false, res: r, win: r.every((x) => !x), t0: this.state.left });
-        }, 800);
-      },
-      checkText: S.chk ? 'Đang kiểm tra máy...' : 'Kiểm tra',
-      hints: HINT.slice(0, S.h),
-      more: S.h < 3,
-      hint: () => this.setState({ h: S.h + 1 }),
-      hintText: ['Mở gợi ý đầu tiên', 'Mở gợi ý tiếp theo', 'Xem lời giải'][S.h],
-      box: this.boxEl,
-      inp: this.inEl,
-      focus: () => {
-        if (!String(getSelection()) && this.inEl.current) this.inEl.current.focus();
-      },
-      log: S.log.map((l) => ({ p: '', ...l })),
-      boot: S.boot,
-      ready: !S.boot,
-      ps: this.ps(),
-      val: S.val,
-      type: (e) => this.setState({ val: e.target.value }),
-      keyd: (e) => {
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === 'Enter') this.run(S.val);
-        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-          e.preventDefault();
-          this.hi = Math.max(0, Math.min(this.hist.length, this.hi + (e.key === 'ArrowUp' ? -1 : 1)));
-          this.setState({ val: this.hist[this.hi] || '' });
-        }
-      },
-      quick: ['ls -l /srv/web', 'curl localhost', 'help'].map((t) => ({ t, run: () => this.run(t) })),
-      siteC: up ? '#7fe0ae' : '#ff9a8a',
-      used: (() => {
-        const s = 2700 - (S.t0 || S.left);
-        return ((s / 60) | 0) + ' phút ' + (s % 60) + ' giây';
-      })(),
-      hn: S.h ? S.h + '/3' : 'Không dùng',
-      siteNo: up ? '200 OK' : '403 Forbidden',
-      siteT: up ? 'Khách đã mở được trang' : 'Khách đang bị từ chối',
-      siteD: up ? 'Web server đọc được index.html.' : 'Web server không đọc được index.html.',
-      win: S.win,
-      stay: () => this.setState({ win: false }),
-    };
   }
 
-  render() {
-    const v = this.values();
-    return (
-      <div
-        style={{
-          position: 'relative',
-          fontFamily: 'Archivo Variable, system-ui, sans-serif',
-          color: '#eef3fa',
-          fontSize: '16px',
-          lineHeight: '1.55',
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          background: '#05080d',
-        }}
-      >
-        <header
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '8px 18px',
-            padding: '10px 20px',
-            borderBottom: '1px solid #243044',
-          }}
-        >
-          <a
-            href="/lo-trinh/"
-            aria-label="Về lộ trình"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '44px',
-              height: '44px',
-              marginLeft: '-10px',
-            }}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path d="M15 5l-7 7 7 7" />
+  useEffect(() => {
+    const ro = new ResizeObserver(() => term.current?.vua?.());
+    ro.observe(khung.current);
+    const roi = (e) => daGo.current && e.preventDefault();
+    addEventListener('beforeunload', roi);
+    return () => {
+      ro.disconnect();
+      removeEventListener('beforeunload', roi);
+      lan.current++;
+      may.current?.tat().catch(() => {});
+      term.current?.dispose();
+    };
+  }, []);
+
+  return {
+    tt,
+    bat,
+    go: (s) => {
+      if (tt.buoc !== 'chay') return;
+      daGo.current = true;
+      may.current.go(s);
+      term.current.focus();
+    },
+    chay: (s) => may.current.chay(s),
+    xong: () => (daGo.current = false),
+  };
+}
+
+function ManCho({ may, lab }) {
+  const { tt } = may;
+  const [, ve] = useState(0);
+  const dem = tt.buoc === 'tai' || tt.buoc === 'chuan-bi';
+  useEffect(() => {
+    if (!dem) return;
+    const i = setInterval(() => ve((n) => n + 1), 1000);
+    return () => clearInterval(i);
+  }, [dem]);
+  if (tt.buoc === 'chay') return null;
+  return (
+    <div className="man-cho">
+      {tt.buoc === 'tat' && (
+        <>
+          <h2>{lab.hoi ? 'Mở máy Linux để thử lệnh' : 'Máy lab của bạn đã sẵn sàng'}</h2>
+          <p>
+            Một máy Debian 12 thật, có quyền root, chạy ngay trong trình duyệt này. Lần đầu tải khoảng 40 MB,
+            các lần sau mở nhanh hơn.
+          </p>
+          <button className="chinh to" onClick={may.bat}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M7 4.5v15l12-7.5z" />
             </svg>
-          </a>
-          <h1
-            style={{
-              margin: '0',
-              flex: '1 1 240px',
-              fontSize: '20px',
-              fontStretch: '110%',
-              fontWeight: '600',
-            }}
-          >
-            Website báo lỗi 403{' '}
-            <span style={{ fontWeight: '400', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-              web01, Debian 12
-            </span>
-          </h1>
-          <span
-            style={{ font: "500 16px 'JetBrains Mono Variable', monospace" }}
-            aria-label="Thời gian còn lại"
-          >
-            {v.clock}
-          </span>
+            {lab.hoi ? 'Mở máy Linux' : 'Bắt đầu thực hành'}
+          </button>
+        </>
+      )}
+      {dem && (
+        <div role="status">
+          <h2>{tt.buoc === 'tai' ? 'Đang tải máy lab' : 'Đang chuẩn bị tình huống'}</h2>
+          <div className="thanh">
+            <i
+              className={tt.buoc === 'tai' ? '' : 'chay'}
+              style={{ width: tt.buoc === 'tai' ? `${4 + tt.p * 96}%` : '100%' }}
+            />
+          </div>
+          <p>
+            {tt.buoc === 'tai'
+              ? `${Math.round(tt.p * 100)}%. Chỉ lần đầu mới phải tải đủ.`
+              : `Đã chờ ${phutGiay(Date.now() - tt.luc)}. Một số lab cần dựng thêm máy chủ nên có thể mất gần một phút.`}{' '}
+            Trong lúc chờ, hãy đọc tình huống và các bước.
+          </p>
+        </div>
+      )}
+      {tt.buoc === 'loi' && (
+        <>
+          <h2>Chưa mở được máy lab</h2>
+          <p>{tt.loi}</p>
+          <button className="chinh" onClick={may.bat}>
+            Thử lại
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function CauHoi({ hoi, xong }) {
+  const [chon, datChon] = useState({});
+  const [cham, datCham] = useState(false);
+  const dung = hoi.filter((h, i) => chon[i] === h.dung).length;
+  const du = Object.keys(chon).length === hoi.length;
+  return (
+    <section className="cau-hoi" aria-label="Câu hỏi tình huống">
+      {hoi.map((h, i) => (
+        <fieldset key={i} disabled={cham}>
+          <legend>
+            Câu {i + 1}. <Chu>{h.t}</Chu>
+          </legend>
+          {h.da.map((d, j) => (
+            <label key={j} className={cham ? (j === h.dung ? 'dung' : chon[i] === j ? 'sai' : '') : ''}>
+              <input
+                type="radio"
+                name={'c' + i}
+                checked={chon[i] === j}
+                onChange={() => datChon({ ...chon, [i]: j })}
+              />
+              <span>
+                <Chu>{d}</Chu>
+              </span>
+            </label>
+          ))}
+          {cham && h.vi && (
+            <p className="vi" role="note">
+              <strong>{chon[i] === h.dung ? 'Đúng.' : 'Chưa đúng.'}</strong> <Chu>{h.vi}</Chu>
+            </p>
+          )}
+        </fieldset>
+      ))}
+      <div className="hang">
+        {cham && dung < hoi.length ? (
           <button
-            className="sec"
-            onClick={v.reset}
-            style={{
-              minHeight: '44px',
-              padding: '0 15px',
-              borderRadius: '4px',
-              border: '1px solid #4a5a74',
-              background: 'transparent',
-              color: 'inherit',
-              fontSize: '15px',
-              fontWeight: '500',
-              cursor: 'pointer',
+            className="chinh"
+            onClick={() => {
+              datCham(false);
+              datChon({});
             }}
+          >
+            Làm lại
+          </button>
+        ) : (
+          <button
+            className="chinh"
+            disabled={!du || cham}
+            onClick={() => {
+              datCham(true);
+              if (dung === hoi.length) xong();
+            }}
+          >
+            Nộp bài
+          </button>
+        )}
+        <span role="status">
+          {cham
+            ? `Bạn trả lời đúng ${dung}/${hoi.length} câu.`
+            : du
+              ? ''
+              : 'Chọn đáp án cho mọi câu rồi nộp bài.'}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+function GoiY({ lab, mo, datMo }) {
+  const [giai, datGiai] = useState(false);
+  return (
+    <section>
+      <h2>Gợi ý</h2>
+      {lab.goiY.slice(0, mo).map((g, i) => (
+        <p key={i} className="o-chu">
+          <Chu>{g}</Chu>
+        </p>
+      ))}
+      <div className="hang">
+        {mo < lab.goiY.length && (
+          <button className="phu" onClick={() => datMo(mo + 1)}>
+            {mo ? 'Mở gợi ý tiếp theo' : 'Mở gợi ý đầu tiên'}
+          </button>
+        )}
+        {lab.giai && (
+          <button className="phu" onClick={() => datGiai(!giai)} aria-expanded={giai}>
+            {giai ? 'Ẩn lời giải' : 'Xem lời giải'}
+          </button>
+        )}
+      </div>
+      {giai && <pre className="giai">{lab.giai}</pre>}
+    </section>
+  );
+}
+
+function Phong({ bai, lab }) {
+  const khung = useRef(null);
+  const may = useMay(lab, khung);
+  const [kq, datKQ] = useState([]);
+  const [dang, datDang] = useState(-1);
+  const [goiY, datGoiY] = useState(0);
+  const [het, datHet] = useState(null);
+  const [tab, datTab] = useState('de');
+  const batDau = useRef(0);
+  const oYeuCau = useRef(null);
+  const chay = may.tt.buoc === 'chay';
+  const sau = BAI[BAI.indexOf(bai) + 1];
+
+  useEffect(() => {
+    if (chay) batDau.current = Date.now();
+  }, [chay]);
+  // Người học bấm "Bắt đầu thực hành" ở trang lộ trình thì mở máy luôn.
+  useEffect(() => {
+    if (!lab.hoi && new URLSearchParams(location.search).has('chay')) moMay();
+  }, []);
+
+  function moMay() {
+    datKQ([]);
+    datTab('may');
+    may.bat();
+  }
+  function hoanThanh() {
+    may.xong();
+    datHet({ luc: batDau.current ? Date.now() - batDau.current : 0 });
+    dongBo([bai.c])
+      .catch(() => null)
+      .then((p) => {
+        if (p) return;
+        const s = docMay() || { goal: 'zero', pace: 5, done: [] };
+        luuTienDo({ ...s, done: [...new Set([...(s.done || []), bai.c])] });
+      });
+  }
+  async function kiemTra() {
+    if (!chay || dang >= 0) return;
+    const { DAU } = await import('../may-ao.js');
+    datKQ([]);
+    datTab('de');
+    oYeuCau.current.scrollIntoView({ block: 'start' });
+    const r = [];
+    for (let i = 0; i < lab.kiem.length; i++) {
+      datDang(i);
+      const k = await may.chay('exec 2>/dev/null\n' + DAU + lab.kiem[i].s);
+      r.push(k.ma ? { loi: k.ra.split('\n').pop() || 'Yêu cầu này chưa đạt.' } : {});
+      datKQ([...r]);
+    }
+    datDang(-1);
+    if (r.every((x) => !x.loi)) hoanThanh();
+  }
+
+  const nutKiemTra = (
+    <button
+      className="chinh"
+      onClick={chay ? kiemTra : moMay}
+      disabled={dang >= 0 || (!chay && !/tat|loi/.test(may.tt.buoc))}
+    >
+      {dang >= 0
+        ? `Đang kiểm tra ${dang + 1}/${lab.kiem.length}...`
+        : chay
+          ? 'Kiểm tra bài làm'
+          : /tat|loi/.test(may.tt.buoc)
+            ? 'Bắt đầu thực hành'
+            : 'Đang mở máy lab...'}
+    </button>
+  );
+
+  return (
+    <div className={'phong tab-' + tab}>
+      <header>
+        <a href="/lo-trinh/" className="ve" aria-label="Về lộ trình">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </a>
+        <h1>
+          {bai.lt}{' '}
+          <span>
+            Bài {bai.c}, {bai.t}
+          </span>
+        </h1>
+        {chay && (
+          <button
+            className="phu"
+            onClick={() => confirm('Xóa mọi thay đổi và tạo lại máy từ đầu?') && moMay()}
           >
             Tạo lại máy
           </button>
-          <a
-            className="sec"
-            href="/lo-trinh/"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              minHeight: '42px',
-              padding: '0 15px',
-              borderRadius: '4px',
-              border: '1px solid #4a5a74',
-              fontWeight: '500',
-              fontSize: '15px',
-            }}
-          >
-            Kết thúc
-          </a>
-        </header>
-        <div style={{ flex: '1', display: 'flex', flexWrap: 'wrap', minHeight: '0' }}>
-          <main
-            className="side"
-            style={{
-              flex: '1 1 360px',
-              minWidth: '0',
-              boxSizing: 'border-box',
-              padding: '26px 26px 30px',
-              background: '#0b111a',
-              borderRight: '1px solid #243044',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '26px',
-            }}
-          >
-            <img
-              src={oDia}
-              alt=""
-              className="cov"
-              style={{
-                display: 'block',
-                width: 'calc(100% + 52px)',
-                height: '150px',
-                margin: '-26px -26px 0',
-                objectFit: 'cover',
-                objectPosition: '50% 40%',
-              }}
-            />
+        )}
+        <a className="phu" href="/lo-trinh/">
+          Kết thúc
+        </a>
+      </header>
+      <div className="chon-tab" role="group" aria-label="Chọn phần hiển thị">
+        <button aria-pressed={tab === 'de'} onClick={() => datTab('de')}>
+          Đề bài
+        </button>
+        <button aria-pressed={tab === 'may'} onClick={() => datTab('may')}>
+          Máy Linux
+        </button>
+      </div>
+      <div className="hai-cot">
+        <main>
+          <div className="cuon">
             <section>
-              <h2 style={{ margin: '0 0 8px', fontSize: '18px', fontWeight: '600' }}>Tình huống</h2>
-              <p style={{ margin: '0', color: '#cbd6e6' }}>
-                Đồng nghiệp vừa chép website mới lên máy chủ, và khách truy cập gặp lỗi 403. File nằm trong{' '}
-                <code style={v.code}>/srv/web</code>, web server chạy bằng user{' '}
-                <code style={v.code}>www-data</code>.
+              <h2>Tình huống</h2>
+              <p>
+                <Chu>{lab.tinhHuong}</Chu>
               </p>
             </section>
             <section>
-              <h2 style={{ margin: '0 0 8px', fontSize: '18px', fontWeight: '600' }}>Yêu cầu</h2>
-              {v.reqs.map((r, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '20px minmax(0, 1fr) auto',
-                    gap: '12px',
-                    padding: '13px 0',
-                    borderTop: '1px solid #243044',
-                  }}
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
-                    style={{ marginTop: '2px' }}
-                  >
-                    <circle cx="10" cy="10" r="8.5" fill={r.fill} stroke={r.line} strokeWidth="1.5" />
-                    <path d="M6 10.3l2.7 2.7L14 7.6" fill="none" stroke={r.tick} strokeWidth="2" />
-                    <path d="M7 7l6 6M13 7l-6 6" stroke={r.cross} strokeWidth="1.7" />
-                  </svg>
-                  <div>
-                    {r.t}
-                    {r.why && (
-                      <>
-                        <div className="inn" style={{ marginTop: '3px', color: '#a9b7ca', fontSize: '15px' }}>
-                          {r.why}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <span style={{ fontWeight: '500', fontSize: '15px', whiteSpace: 'nowrap', color: r.stc }}>
-                    {r.st}
-                  </span>
-                </div>
-              ))}
-              <button
-                className="pri"
-                onClick={v.check}
-                style={{
-                  width: '100%',
-                  marginTop: '12px',
-                  minHeight: '50px',
-                  border: '0',
-                  borderRadius: '4px',
-                  background: '#2460f0',
-                  color: '#fff',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                }}
-              >
-                {v.checkText}
-              </button>
-            </section>
-            <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <h2 style={{ margin: '0', fontSize: '18px', fontWeight: '600' }}>Gợi ý</h2>
-              {v.hints.map((h, i) => (
-                <p
-                  key={i}
-                  className="inn"
-                  style={{
-                    margin: '0',
-                    padding: '12px 14px',
-                    borderRadius: '4px',
-                    background: '#131c2a',
-                    color: '#cbd6e6',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {h}
-                </p>
-              ))}
-              {v.more && (
-                <>
-                  <button
-                    className="sec"
-                    onClick={v.hint}
-                    style={{
-                      alignSelf: 'flex-start',
-                      minHeight: '44px',
-                      padding: '0 15px',
-                      borderRadius: '4px',
-                      border: '1px solid #4a5a74',
-                      background: 'transparent',
-                      color: 'inherit',
-                      fontSize: '15px',
-                      fontWeight: '500',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {v.hintText}
-                  </button>
-                </>
-              )}
-            </section>
-          </main>
-          <section
-            aria-label="Terminal"
-            style={{
-              flex: '2.6 1 480px',
-              minWidth: '0',
-              display: 'flex',
-              flexDirection: 'column',
-              background: '#060a11',
-            }}
-          >
-            <div
-              className="term"
-              ref={v.box}
-              onClick={v.focus}
-              style={{
-                flex: '1 1 400px',
-                height: '400px',
-                overflowY: 'auto',
-                boxSizing: 'border-box',
-                padding: '20px 24px',
-                font: "15px/1.7 'JetBrains Mono Variable', monospace",
-              }}
-            >
-              {v.log.map((l, i) => (
-                <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: l.c }}>
-                  <span style={{ color: '#8db4ff' }}>{l.p}</span>
-                  {l.t}
-                </div>
-              ))}
-              {v.boot && (
-                <>
-                  <div
-                    style={{
-                      marginTop: '14px',
-                      maxWidth: '420px',
-                      height: '4px',
-                      borderRadius: '2px',
-                      background: '#1b273a',
-                    }}
-                  >
-                    <div
-                      className="load"
-                      style={{ width: '100%', height: '100%', borderRadius: '2px', background: '#8db4ff' }}
-                    />
-                  </div>
-                </>
-              )}
-              {v.ready && (
-                <>
-                  <label style={{ display: 'flex', flexWrap: 'wrap', gap: '0 9px' }}>
-                    <span style={{ color: '#8db4ff', whiteSpace: 'nowrap' }}>{v.ps}</span>
-                    <input
-                      ref={v.inp}
-                      id="cmd"
-                      aria-label="Nhập lệnh"
-                      value={v.val}
-                      onChange={v.type}
-                      onKeyDown={v.keyd}
-                      autoComplete="off"
-                      autoCapitalize="off"
-                      spellCheck="false"
-                      placeholder="Nhập lệnh"
-                      style={{
-                        flex: '1 1 150px',
-                        minWidth: '0',
-                        padding: '0',
-                        border: '0',
-                        background: 'transparent',
-                        color: '#fff',
-                        caretColor: '#fff',
-                        font: 'inherit',
-                      }}
-                    />
-                  </label>
-                </>
-              )}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: '10px 24px',
-                padding: '14px 24px',
-                borderTop: '1px solid #243044',
-                background: '#0b111a',
-              }}
-            >
-              <div style={{ flex: '1 1 240px' }}>
-                <span style={{ color: '#94a3b8', fontSize: '15px' }}>Khách truy cập nhận</span>
-                <strong
-                  style={{
-                    display: 'block',
-                    fontSize: '24px',
-                    fontStretch: '112%',
-                    lineHeight: '1.3',
-                    fontWeight: '600',
-                    transition: 'color .3s',
-                    color: v.siteC,
-                  }}
-                >
-                  {v.siteNo}
-                </strong>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {v.quick.map((q, i) => (
-                  <button
-                    key={i}
-                    className="sec"
-                    onClick={q.run}
-                    style={{
-                      minHeight: '44px',
-                      padding: '0 13px',
-                      borderRadius: '4px',
-                      border: '1px solid #33425a',
-                      background: 'transparent',
-                      color: '#cbd6e6',
-                      font: "14px 'JetBrains Mono Variable', monospace",
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {q.t}
-                  </button>
+              <h2>{lab.hoi ? 'Cần biết trước' : 'Thông tin máy'}</h2>
+              <ul>
+                {lab.may.map((m, i) => (
+                  <li key={i}>
+                    <Chu>{m}</Chu>
+                  </li>
                 ))}
-              </div>
-            </div>
-          </section>
-        </div>
-        {v.win && (
-          <>
-            <div
-              style={{
-                position: 'absolute',
-                inset: '0',
-                background: 'rgba(5,6,7,.74)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '20px',
-              }}
-            >
-              <div
-                className="inn"
-                role="dialog"
-                aria-label="Hoàn thành bài"
-                style={{
-                  width: '100%',
-                  maxWidth: '520px',
-                  boxSizing: 'border-box',
-                  padding: '0 32px 32px',
-                  borderRadius: '6px',
-                  overflow: 'hidden',
-                  background: '#fff',
-                  color: '#0a101a',
-                }}
-              >
-                <img
-                  src={oDia}
-                  alt=""
-                  style={{
-                    display: 'block',
-                    width: 'calc(100% + 64px)',
-                    height: '170px',
-                    margin: '0 -32px 26px',
-                    objectFit: 'cover',
-                  }}
-                />
-                <h2
-                  style={{
-                    margin: '0 0 8px',
-                    fontSize: '30px',
-                    fontStretch: '110%',
-                    lineHeight: '1.18',
-                    fontWeight: '600',
-                    letterSpacing: '-.02em',
-                  }}
-                >
-                  Website đã hoạt động trở lại
-                </h2>
-                <p style={{ margin: '0 0 20px', color: '#465468' }}>
-                  Khách mở được trang, và người dùng khác không ghi được vào thư mục web.
+                {!lab.hoi && (
+                  <li>
+                    Bạn đăng nhập bằng <code>hocvien</code>, dùng <code>sudo</code> không cần mật khẩu. Máy
+                    không có Internet.
+                  </li>
+                )}
+              </ul>
+            </section>
+            {!lab.hoi && (
+              <section ref={oYeuCau}>
+                <h2>Yêu cầu</h2>
+                <ol className="yeu-cau">
+                  {lab.kiem.map((k, i) => (
+                    <li key={i}>
+                      <Dau loai={kq[i] ? (kq[i].loi ? 'truot' : 'dat') : dang === i ? 'dang' : ''} />
+                      <div>
+                        {k.t}
+                        {kq[i]?.loi && <p className="ly-do">{kq[i].loi}</p>}
+                      </div>
+                      <b>{kq[i] ? (kq[i].loi ? 'Chưa đạt' : 'Đạt') : ''}</b>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+            <section>
+              <h2>{lab.hoi ? 'Kiến thức cần nắm' : 'Các bước'}</h2>
+              <ol className="buoc">
+                {lab.buoc.map((b, i) => (
+                  <li key={i}>
+                    <h3>{b.t}</h3>
+                    {b.d && (
+                      <p>
+                        <Chu>{b.d}</Chu>
+                      </p>
+                    )}
+                    {b.l && (
+                      <div className="lenh">
+                        {b.l.split('\n').map((l, j) =>
+                          chay ? (
+                            <button
+                              key={j}
+                              title="Đưa lệnh này vào terminal"
+                              onClick={() => {
+                                may.go(l);
+                                datTab('may');
+                              }}
+                            >
+                              {l}
+                            </button>
+                          ) : (
+                            <code key={j}>{l}</code>
+                          ),
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {!lab.hoi && (
+                <p className="nho">
+                  Bấm vào lệnh để đưa vào terminal, rồi sửa phần viết hoa cho đúng máy của bạn và nhấn Enter.
                 </p>
-                <div style={{ borderTop: '1px solid #d9e0ea' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '12px 0',
-                      borderBottom: '1px solid #d9e0ea',
-                    }}
-                  >
-                    <span>Yêu cầu đạt</span>
-                    <strong style={{ fontWeight: '600' }}>3/3</strong>
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '12px 0',
-                      borderBottom: '1px solid #d9e0ea',
-                    }}
-                  >
-                    <span>Thời gian làm</span>
-                    <strong style={{ fontWeight: '600' }}>{v.used}</strong>
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '12px 0',
-                      borderBottom: '1px solid #d9e0ea',
-                    }}
-                  >
-                    <span>Gợi ý đã mở</span>
-                    <strong style={{ fontWeight: '600' }}>{v.hn}</strong>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '24px' }}>
-                  <a
-                    className="pri"
-                    href="/lo-trinh/"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      minHeight: '48px',
-                      padding: '0 20px',
-                      borderRadius: '4px',
-                      background: '#2460f0',
-                      color: '#fff',
-                      fontWeight: '600',
-                    }}
-                  >
-                    Sang bài tiếp theo
-                  </a>
-                  <button
-                    onClick={v.stay}
-                    style={{
-                      minHeight: '48px',
-                      padding: '0 18px',
-                      borderRadius: '4px',
-                      border: '1px solid #7d8ca3',
-                      background: '#fff',
-                      color: '#0a101a',
-                      fontSize: '16px',
-                      fontWeight: '500',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Xem lại máy
-                  </button>
-                </div>
-              </div>
+              )}
+            </section>
+            {lab.hoi && <CauHoi hoi={lab.hoi} xong={hoanThanh} />}
+            <GoiY lab={lab} mo={goiY} datMo={datGoiY} />
+            <section>
+              <h2>Lỗi hay gặp</h2>
+              <ul>
+                {lab.loi.map((m, i) => (
+                  <li key={i}>
+                    <Chu>{m}</Chu>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+          {!lab.hoi && <div className="day">{nutKiemTra}</div>}
+        </main>
+        <section className="may" aria-label="Terminal">
+          <div className="khung" ref={khung} />
+          <ManCho may={{ ...may, bat: moMay }} lab={lab} />
+          {chay && (
+            <div className="phim">
+              {[
+                ['Tab', '\t'],
+                ['Esc', '\x1b'],
+                ['Ctrl+C', '\x03'],
+                ['Ctrl+D', '\x04'],
+                ['↑', '\x1b[A'],
+                ['↓', '\x1b[B'],
+              ].map(([t, k]) => (
+                <button
+                  key={t}
+                  className="phu"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => may.go(k)}
+                >
+                  {t}
+                </button>
+              ))}
+              {!lab.hoi && nutKiemTra}
             </div>
-          </>
-        )}
+          )}
+        </section>
       </div>
-    );
-  }
+      {het && (
+        <HopXong
+          bai={bai}
+          sau={sau}
+          dong={[
+            [
+              lab.hoi ? 'Câu trả lời đúng' : 'Yêu cầu đạt',
+              lab.hoi ? `${lab.hoi.length}/${lab.hoi.length}` : `${kq.length}/${kq.length}`,
+            ],
+            ...(het.luc ? [['Thời gian làm', phutGiay(het.luc)]] : []),
+            ['Gợi ý đã mở', goiY ? `${goiY}/${lab.goiY.length}` : 'Không dùng'],
+          ]}
+          dongLai={() => datHet(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function HopXong({ bai, sau, dong, dongLai }) {
+  const o = useRef(null);
+  useEffect(() => o.current.showModal(), []);
+  return (
+    <dialog ref={o} className="hop-xong" onClose={dongLai} aria-labelledby="xong">
+      <h2 id="xong">Bạn đã hoàn thành lab này</h2>
+      <p>
+        Bài {bai.c}, {bai.t}, đã được đánh dấu là đã học.
+      </p>
+      <dl>
+        {dong.map(([a, b]) => (
+          <div key={a}>
+            <dt>{a}</dt>
+            <dd>{b}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="hang">
+        {sau && (
+          <a className="chinh" href={`/phong-lab/?bai=${sau.c}`}>
+            Sang bài {sau.c}
+          </a>
+        )}
+        <a className="phu" href="/lo-trinh/">
+          Về lộ trình
+        </a>
+        <button className="phu" onClick={() => o.current.close()}>
+          Ở lại máy này
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+export default function PhongLab() {
+  const [bai] = useState(() => chonBai() || tiepTheo());
+  const [lab, datLab] = useState(null);
+  const [loi, datLoi] = useState(false);
+  const tai = () => {
+    datLoi(false);
+    fetch(`/labs/${bai.c}.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(datLab)
+      .catch(() => datLoi(true));
+  };
+  useEffect(() => {
+    document.title = `Phòng lab: ${bai.lt}`;
+    tai();
+  }, []);
+  if (lab) return <Phong bai={bai} lab={lab} />;
+  return (
+    <div className="phong cho-de" role="status">
+      {loi ? (
+        <>
+          <p>Chưa tải được đề bài.</p>
+          <button className="chinh" onClick={tai}>
+            Thử lại
+          </button>
+        </>
+      ) : (
+        <p>Đang tải đề bài...</p>
+      )}
+    </div>
+  );
 }

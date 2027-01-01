@@ -1,0 +1,348 @@
+=== 105.1
+~ Mỗi người trong đội có một bộ bí danh riêng nên làm việc chung rất khó. Trưởng nhóm muốn mọi tài khoản trên máy, kể cả tài khoản tạo sau này, đều có cùng vài tiện ích.
+? Cần có: bí danh `ll` chạy `ls -alF`, hàm `mkcd` tạo thư mục rồi chuyển vào đó.
+? Thiết lập phải áp dụng cho mọi người dùng, không sửa từng thư mục nhà.
+# File nào được đọc khi nào
+Shell đăng nhập đọc `/etc/profile` (và các file trong `/etc/profile.d`), rồi `~/.bash_profile` hoặc `~/.profile`. Shell tương tác không đăng nhập đọc `/etc/bash.bashrc` rồi `~/.bashrc`.
+$ ls /etc/profile.d
+$ tail -n 5 /etc/bash.bashrc
+# Bí danh
+Bí danh thay một từ bằng một chuỗi. `alias` không tham số liệt kê tất cả, `unalias` xóa. Gõ `\ls` để bỏ qua bí danh một lần.
+$ alias
+$ alias bk='cp -a'
+# Hàm
+Bí danh không nhận tham số ở giữa, hàm thì được. Trong hàm, `$1` là tham số đầu tiên. `cd` trong hàm đổi thư mục của chính shell đang dùng.
+$ chao() { echo "Xin chao $1"; }
+$ chao Lan
+# Đặt cho mọi người
+Viết vào file `/etc/bash.bashrc` để mọi shell tương tác đều có. Với tài khoản mới, các file trong `/etc/skel` được chép sang thư mục nhà khi tạo.
+$ sudo nano /etc/bash.bashrc
+# Nạp lại và thử
+`source` hoặc dấu `.` chạy file ngay trong shell hiện tại. Mở một shell mới để chắc chắn thiết lập còn đó.
+$ source /etc/bash.bashrc
+$ bash
+> Hàm cần thêm: mkcd() { mkdir -p "$1" && cd "$1"; }
+> File ~/.bashrc mặc định của Debian có thể đặt lại ll. Hãy thử bằng tài khoản khác: sudo -iu thu
+! Viết `alias ll = 'ls -l'` có dấu cách quanh dấu bằng sẽ báo lỗi.
+! Một lỗi cú pháp trong `/etc/bash.bashrc` ảnh hưởng mọi người. Kiểm tra trước bằng `bash -n`.
+=chuan-bi
+id thu >/dev/null 2>&1 || useradd -m -s /bin/bash thu; rm -f /home/thu/.bashrc
+=kiem Bí danh ll có ở mọi tài khoản
+for u in thu root; do o="$(vo $u 'alias ll')"; [[ $o == *'ls -alF'* ]] || [[ $u == root && $o == *ls* ]] || loi "Tài khoản $u chưa có bí danh ll đúng như yêu cầu."; done
+=kiem Hàm mkcd chạy được
+o="$(vo thu 'mkcd /tmp/mk$$/a/b && pwd')"; [[ $o == /tmp/mk*/a/b ]] || loi "Tài khoản thu chạy mkcd chưa tạo và chuyển được vào thư mục."
+=kiem Tài khoản tạo mới cũng có sẵn
+userdel -r kiemtra 2>/dev/null; useradd -m -s /bin/bash kiemtra; o="$(vo kiemtra 'alias ll; type -t mkcd')"; userdel -r kiemtra 2>/dev/null; [[ $o == *ls*-alF*function ]] || loi "Tài khoản vừa tạo chưa có đủ ll và mkcd."
+=giai
+sudo tee -a /etc/bash.bashrc <<'X'
+
+# Tiện ích chung của đội
+alias ll='ls -alF'
+mkcd() { mkdir -p "$1" && cd "$1"; }
+X
+bash -n /etc/bash.bashrc && echo "Cú pháp tốt"
+source /etc/bash.bashrc
+type ll mkcd
+=== 105.2
+~ Ba lần trong tháng này ổ đĩa đầy mà không ai biết trước. Bạn viết một script để hệ thống giám sát gọi mỗi 5 phút: in cảnh báo khi ổ dùng quá ngưỡng, và trả mã thoát để phần mềm khác hiểu được.
+? Lưu ở `~/kiem-tra-o.sh`. Tham số thứ nhất là ngưỡng phần trăm, không có thì dùng 80.
+? Chỉ xét các hệ thống file thật, bỏ qua tmpfs và devtmpfs.
+? Mã thoát: 0 là ổn, 1 là có ổ vượt ngưỡng, 2 là tham số sai.
+# Nhận và kiểm tra tham số
+`${1:-80}` dùng giá trị 80 khi thiếu tham số. So khớp mẫu bằng `[[ ... =~ ... ]]` để chắc chắn đó là số.
+$ nguong="${1:-80}"
+$ if ! [[ $nguong =~ ^[0-9]+$ ]]; then
+$   echo "Ngưỡng phải là số" >&2
+$   exit 2
+$ fi
+# Lấy số liệu dễ xử lý
+`df --output` chỉ in cột cần dùng, `-x` bỏ loại hệ thống file, `tail -n +2` bỏ tiêu đề.
+$ df --output=pcent,target -x tmpfs -x devtmpfs | tail -n +2
+# Lặp qua từng dòng
+`while read` đọc từng dòng vào các biến. Dùng `< <(lệnh)` thay cho `lệnh | while`, vì vòng lặp sau dấu `|` chạy trong shell con và biến đổi bên trong sẽ mất.
+$ while read -r pt noi; do
+$   echo "$noi dang dung ${pt%\%}"
+$ done < <(df --output=pcent,target | tail -n +2)
+# So sánh số và trả mã thoát
+Trong `[ ]`, so số dùng `-gt`, `-lt`, `-eq`. Trong `(( ))` dùng được `>` và `<`. Nhớ một biến cờ, rồi `exit` với giá trị đó ở cuối.
+> ${pt%\%} bỏ dấu % ở cuối chuỗi.
+> Thử với ngưỡng thấp để thấy cảnh báo: ~/kiem-tra-o.sh 1; echo $?
+! `[ $a > $b ]` không so sánh số mà tạo ra một file tên là giá trị của b.
+! Quên `exit` thì script trả mã của lệnh cuối cùng, thường là 0, và hệ thống giám sát không biết có lỗi.
+=chuan-bi
+true
+=kiem Cảnh báo khi vượt ngưỡng
+f=$U/kiem-tra-o.sh; [[ -x $f ]] || loi "Chưa có ~/kiem-tra-o.sh hoặc file chưa chạy được."; o="$(sudo -u hocvien $f 1 2>&1)"; m=$?; [[ $m == 1 ]] || loi "Ngưỡng 1% thì mã thoát phải là 1, hiện là $m."; [[ $o == */* ]] || loi "Cảnh báo chưa nêu ổ nào bị vượt."
+=kiem Trả mã 0 khi mọi ổ đều ổn
+f=$U/kiem-tra-o.sh; [[ -x $f ]] || loi "Chưa có script."; sudo -u hocvien $f 100 >/dev/null 2>&1; m=$?; [[ $m == 0 ]] || loi "Ngưỡng 100% mà mã thoát là $m."
+=kiem Từ chối ngưỡng không phải số
+f=$U/kiem-tra-o.sh; [[ -x $f ]] || loi "Chưa có script."; sudo -u hocvien $f abc >/dev/null 2>&1; m=$?; [[ $m == 2 ]] || loi "Ngưỡng abc thì mã thoát phải là 2, hiện là $m."
+=giai
+cat > ~/kiem-tra-o.sh <<'X'
+#!/bin/bash
+nguong="${1:-80}"
+if ! [[ $nguong =~ ^[0-9]+$ ]]; then
+  echo "Ngưỡng phải là số, ví dụ: $0 80" >&2
+  exit 2
+fi
+ma=0
+while read -r pt noi; do
+  if (( ${pt%\%} > nguong )); then
+    echo "CẢNH BÁO: $noi đã dùng $pt, quá ngưỡng $nguong%"
+    ma=1
+  fi
+done < <(df --output=pcent,target -x tmpfs -x devtmpfs | tail -n +2)
+exit $ma
+X
+chmod +x ~/kiem-tra-o.sh
+~/kiem-tra-o.sh; echo "mã $?"
+~/kiem-tra-o.sh 1; echo "mã $?"
+=== 106.1
+~ Một kỹ sư SSH vào máy trạm và chạy chương trình đồ họa thì nhận được "cannot open display". Người khác mách gõ `xhost +` cho nhanh. Bạn cần chỉ ra nguyên nhân thật và cách làm an toàn.
+? Bài này là câu hỏi tình huống, vì máy lab không có màn hình đồ họa.
+? Trên máy thật, bạn xem được giá trị đang dùng bằng `echo $DISPLAY` và `xauth list`.
+# Kiến trúc của X
+X server điều khiển màn hình, bàn phím và chuột, chạy trên máy có màn hình. Chương trình đồ họa là client, có thể chạy ở máy khác. Client tìm server qua biến `DISPLAY`.
+# Đọc biến DISPLAY
+Dạng đầy đủ là `máy:màn-hình.khung`. `:0` là màn hình đầu tiên trên máy này. `localhost:10.0` thường do SSH tạo ra khi chuyển tiếp X.
+$ echo $DISPLAY
+$ ssh -X nguoi-dung@may-tram
+# Kiểm soát quyền truy cập
+`xauth` dùng một khóa bí mật trong `~/.Xauthority`, chỉ ai có khóa mới kết nối được. `xhost` cho phép theo máy, kém an toàn hơn nhiều.
+$ xauth list
+# Wayland
+Wayland thay X trên nhiều bản phân phối mới. Mỗi chương trình chỉ thấy cửa sổ của mình. Chương trình X cũ chạy qua lớp XWayland. File cấu hình X nằm ở `/etc/X11/xorg.conf` và `/etc/X11/xorg.conf.d`.
+> Hãy nghĩ xem ai là server, ai là client trong tình huống SSH.
+! `export DISPLAY=:0` trong phiên SSH mở chương trình trên màn hình của máy ở xa, không phải máy của bạn.
+=hoi Bạn SSH thường (không có -X) vào máy trạm rồi chạy `xclock`, máy báo "cannot open display". Nguyên nhân là gì?
+[ ] Máy trạm chưa cài card đồ họa
+[x] Biến DISPLAY chưa được đặt vì SSH chưa bật chuyển tiếp X
+[ ] Thiếu quyền root để mở cửa sổ
+> SSH chỉ đặt DISPLAY khi bạn dùng -X hoặc -Y và máy chủ có X11Forwarding yes.
+=hoi Bạn đã dùng `ssh -X` và chuyển tiếp hoạt động. Giá trị DISPLAY thường là gì?
+[ ] :0
+[x] localhost:10.0
+[ ] Địa chỉ IP của máy bạn kèm :22
+> sshd tạo một màn hình ảo bắt đầu từ số 10 để không trùng màn hình thật, rồi chuyển dữ liệu qua kênh mã hóa.
+=hoi Vì sao `xhost +` nguy hiểm?
+[ ] Nó làm chậm máy
+[ ] Nó xóa file ~/.Xauthority
+[x] Mọi máy kết nối được tới X server đều có thể xem màn hình và đọc phím gõ
+> Lệnh này tắt hẳn việc kiểm soát truy cập. Dùng xauth hoặc ssh -X để thay thế.
+=hoi Trong phiên Wayland, chương trình chỉ hỗ trợ X11 chạy bằng cách nào?
+[x] Qua XWayland
+[ ] Không thể chạy
+[ ] Phải khởi động lại máy vào chế độ X
+> XWayland là một X server chạy như một chương trình của Wayland.
+=giai
+=== 106.2
+~ Công ty có ba nhu cầu điều khiển máy từ xa: kỹ thuật viên hỗ trợ người dùng Linux, nhân viên vào máy Windows, và quản trị viên xem màn hình của máy ảo. Bạn cần chọn đúng giao thức và bảo vệ kết nối.
+? Bài này là câu hỏi tình huống, vì máy lab không có màn hình đồ họa.
+# Các môi trường desktop
+GNOME và KDE Plasma đầy đủ tính năng, cần nhiều bộ nhớ hơn. Xfce và LXQt nhẹ, hợp máy yếu hoặc dùng qua mạng chậm. Trình quản lý đăng nhập như GDM, SDDM, LightDM hiện màn hình chọn người dùng.
+# Ba giao thức chính
+VNC truyền hình ảnh màn hình, chạy được trên mọi hệ điều hành, cổng từ 5900. RDP là giao thức của Windows, cổng 3389, trên Linux có `xrdp`. Spice dành cho máy ảo KVM, hỗ trợ âm thanh và USB.
+# Bảo vệ kết nối
+VNC gốc không mã hóa nội dung. Cách an toàn là chỉ cho VNC nghe trên 127.0.0.1 rồi đi qua đường hầm SSH.
+$ ssh -L 5901:localhost:5901 nguoi-dung@may-chu
+$ vncviewer localhost:5901
+# XDMCP
+XDMCP cho phép đăng nhập đồ họa từ xa theo kiểu cũ, không mã hóa. Chỉ cần biết tên để trả lời câu hỏi thi, không nên bật.
+> Cổng 5901 tương ứng màn hình VNC số 1.
+! Mở cổng 5900 hoặc 3389 thẳng ra Internet sẽ bị dò mật khẩu gần như ngay lập tức.
+=hoi Nhân viên cần vào máy Windows từ máy tính Linux. Chọn giao thức nào?
+[ ] Spice
+[x] RDP
+[ ] XDMCP
+> RDP có sẵn trong Windows. Trên Linux dùng Remmina hoặc xfreerdp.
+=hoi Quản trị viên cần xem màn hình của máy ảo KVM, kèm âm thanh và thiết bị USB. Chọn gì?
+[x] Spice
+[ ] VNC
+[ ] SSH -X
+> Spice được thiết kế cho máy ảo. VNC xem được màn hình nhưng không chuyển âm thanh và USB.
+=hoi Kỹ thuật viên cần xem cùng màn hình đang mở của người dùng Linux chạy X. Chọn gì?
+[ ] ssh -X
+[x] VNC
+[ ] telnet
+> VNC chia sẻ được màn hình đang có. ssh -X chỉ mở chương trình mới trên máy của kỹ thuật viên.
+=hoi Cách nào bảo vệ VNC tốt nhất trong các cách sau?
+[ ] Đổi sang cổng 5999
+[ ] Đặt mật khẩu VNC 8 ký tự
+[x] Chỉ nghe trên 127.0.0.1 và đi qua đường hầm SSH
+> Đổi cổng không che được gì. Mật khẩu VNC kiểu cũ chỉ dùng 8 ký tự đầu và dữ liệu vẫn không mã hóa.
+=giai
+=== 106.3
+~ Trường học của bạn nhận bốn sinh viên có nhu cầu khác nhau khi dùng máy tính. Bạn là người chuẩn bị máy và cần bật đúng công cụ trợ năng cho từng người.
+? Bài này là câu hỏi tình huống, vì máy lab không có màn hình đồ họa.
+? Trên GNOME, các mục này nằm trong Settings, phần Accessibility.
+# Nhìn
+Orca đọc nội dung màn hình thành tiếng hoặc đưa ra màn hình chữ nổi. Kính lúp phóng to một vùng. Giao diện tương phản cao và chữ lớn giúp người nhìn kém.
+# Gõ phím
+Phím dính (Sticky Keys) cho phép bấm lần lượt Ctrl rồi C thay vì giữ cùng lúc. Phím chậm (Slow Keys) chỉ nhận phím được giữ đủ lâu. Phím nảy (Bounce Keys) bỏ qua lần bấm lặp quá nhanh. Phím lặp (Repeat Keys) chỉnh thời gian lặp khi giữ phím.
+# Chuột
+Mouse Keys điều khiển con trỏ bằng bàn phím số. Bàn phím ảo trên màn hình dành cho người chỉ dùng chuột hoặc thiết bị trỏ.
+> Hãy phân biệt "run tay nên bấm trúng phím khác" với "không giữ được hai phím cùng lúc".
+! Bật nhiều công cụ cùng lúc có thể làm bàn phím phản hồi khác thường. Hãy bật từng cái và thử với chính người dùng.
+=hoi Sinh viên A không nhìn thấy màn hình. Cần công cụ nào?
+[x] Trình đọc màn hình Orca
+[ ] Kính lúp
+[ ] Giao diện tương phản cao
+> Orca đọc nội dung thành tiếng và hỗ trợ màn hình chữ nổi.
+=hoi Sinh viên B chỉ gõ được bằng một tay, không giữ được Ctrl cùng phím khác. Cần gì?
+[ ] Slow Keys
+[x] Sticky Keys
+[ ] Bounce Keys
+> Sticky Keys giữ phím Ctrl, Alt, Shift giúp người dùng, nên bấm lần lượt là đủ.
+=hoi Sinh viên C bị run tay, hay chạm nhầm các phím bên cạnh trong tích tắc. Cần gì?
+[x] Slow Keys
+[ ] Sticky Keys
+[ ] Mouse Keys
+> Slow Keys bỏ qua những phím không được giữ đủ lâu.
+=hoi Sinh viên D không dùng được chuột nhưng dùng bàn phím tốt. Cần gì để điều khiển con trỏ?
+[ ] Bàn phím ảo
+[x] Mouse Keys
+[ ] Repeat Keys
+> Mouse Keys biến bàn phím số thành phím điều khiển con trỏ.
+=giai
+=== 107.1
+~ Hôm nay công ty nhận 5 nhân viên mới và có một người nghỉ việc. Phòng nhân sự gửi danh sách, yêu cầu mật khẩu đổi mỗi 90 ngày, và dữ liệu của người nghỉ phải được giữ lại để bàn giao.
+? Danh sách ở `~/nhan-vien.csv`, mỗi dòng là `tài khoản;họ tên;nhóm`.
+? Nhóm `ketoan` và `kythuat` chưa có. Người nghỉ việc có tài khoản `tuan`.
+? File `NOI-QUY.txt` trong thư mục nhà của bạn phải có sẵn trong nhà của mọi người mới.
+# Thông tin nằm ở đâu
+`/etc/passwd` chứa tài khoản, `/etc/shadow` chứa mật khẩu đã băm và thời hạn, `/etc/group` chứa nhóm. `getent` đọc được cả nguồn khác như LDAP.
+$ getent passwd tuan
+$ sudo getent shadow tuan
+# Chuẩn bị mẫu thư mục nhà
+Mọi thứ trong `/etc/skel` được chép vào thư mục nhà khi tạo tài khoản bằng `useradd -m`. Chép nội quy vào đó trước khi tạo tài khoản.
+$ sudo cp ~/NOI-QUY.txt /etc/skel/
+# Tạo nhóm và tài khoản
+`-c` là họ tên, `-G` là nhóm phụ. Với nhiều người, hãy dùng vòng lặp đọc file csv.
+$ sudo groupadd ten-nhom
+$ sudo useradd -m -s /bin/bash -c "Ho Ten" -G ten-nhom tai-khoan
+# Thời hạn mật khẩu
+`chage -M 90` bắt đổi sau 90 ngày, `-W 7` báo trước 7 ngày, `-l` xem lại. `passwd -e` buộc đổi ngay lần đăng nhập đầu.
+$ sudo chage -M 90 tai-khoan
+$ sudo chage -l tai-khoan
+# Khóa người nghỉ việc
+`usermod -L` khóa mật khẩu, nhưng khóa SSH vẫn vào được. Đặt ngày hết hạn tài khoản bằng `-e 1` để chặn mọi cách đăng nhập. Không dùng `userdel -r`.
+$ sudo usermod -L -e 1 tai-khoan
+> while IFS=';' read -r tk ten nhom; do ... done < ~/nhan-vien.csv
+> Trong vòng lặp, chạy useradd rồi chage cho từng tài khoản.
+! `userdel -r` xóa luôn thư mục nhà và hộp thư, không lấy lại được.
+! Chỉ đổi shell thành `/usr/sbin/nologin` không chặn được các dịch vụ như Samba hay FTP.
+=chuan-bi
+printf 'linh;Nguyen Thi Linh;ketoan\nphuc;Tran Van Phuc;kythuat\nmai;Le Thi Mai;ketoan\nkhoa;Pham Dang Khoa;kythuat\nyen;Vo Thi Yen;ketoan\n' > $U/nhan-vien.csv; echo 'Noi quy cong ty' > $U/NOI-QUY.txt; chown hocvien: $U/nhan-vien.csv $U/NOI-QUY.txt; id tuan >/dev/null 2>&1 || useradd -m -s /bin/bash -c 'Hoang Tuan' tuan; echo 'tuan:Matkhau-cu-1' | chpasswd; echo 'ho so ban giao' > /home/tuan/ban-giao.txt
+=kiem 5 tài khoản đúng nhóm
+while IFS=';' read -r t ten n; do id $t >/dev/null 2>&1 || loi "Chưa có tài khoản $t."; id -nG $t | grep -qw $n || loi "$t chưa thuộc nhóm $n."; [[ $(getent passwd $t | cut -d: -f5) == "$ten"* ]] || loi "Họ tên của $t chưa đúng."; done < $U/nhan-vien.csv
+=kiem Thư mục nhà có sẵn nội quy
+while IFS=';' read -r t ten n; do [[ -f /home/$t/NOI-QUY.txt ]] || loi "Nhà của $t chưa có NOI-QUY.txt."; done < $U/nhan-vien.csv; [[ -f /etc/skel/NOI-QUY.txt ]] || loi "Chưa đặt file vào /etc/skel cho người sau."
+=kiem Mật khẩu hết hạn sau 90 ngày
+while IFS=';' read -r t ten n; do [[ $(getent shadow $t | cut -d: -f5) == 90 ]] || loi "Mật khẩu của $t chưa đặt thời hạn 90 ngày."; done < $U/nhan-vien.csv
+=kiem Tài khoản tuan bị khóa, dữ liệu còn nguyên
+id tuan >/dev/null 2>&1 || loi "Tài khoản tuan đã bị xóa, yêu cầu chỉ là khóa."; s="$(getent shadow tuan)"; [[ $(cut -d: -f2 <<< "$s") == '!'* ]] || loi "Mật khẩu của tuan chưa bị khóa."; e=$(cut -d: -f8 <<< "$s"); [[ -n $e && $e -le $(( $(date +%s) / 86400 )) ]] || loi "Tài khoản tuan chưa hết hạn, vẫn vào được bằng khóa SSH."; [[ -f /home/tuan/ban-giao.txt ]] || loi "Dữ liệu của tuan không còn."
+=giai
+sudo cp ~/NOI-QUY.txt /etc/skel/
+sudo groupadd ketoan
+sudo groupadd kythuat
+while IFS=';' read -r tk ten nhom; do
+  sudo useradd -m -s /bin/bash -c "$ten" -G "$nhom" "$tk"
+  sudo chage -M 90 -W 7 "$tk"
+  id "$tk"
+done < ~/nhan-vien.csv
+sudo usermod -L -e 1 tuan
+sudo chage -l tuan
+=== 107.2
+~ Việc sao lưu đang phụ thuộc vào người trực đêm. Bạn cần cho nó tự chạy lúc 2 giờ sáng mỗi ngày, có ghi log để sáng hôm sau kiểm tra, và không cho tài khoản thường tự ý đặt lịch trên máy chủ.
+? Script sao lưu là `/usr/local/bin/sao-luu-dem`. Chạy bằng tài khoản `hocvien`.
+? Log ghi nối vào `/home/hocvien/sao-luu.log`, gồm cả lỗi.
+? Chỉ `hocvien` và root được dùng cron.
+# Năm cột thời gian
+Thứ tự: phút, giờ, ngày, tháng, thứ. `*` là mọi giá trị, `*/5` là mỗi 5 đơn vị, `1-5` là một dải. Ví dụ dưới chạy lúc 6 giờ 30 từ thứ hai tới thứ sáu.
+$ 30 6 * * 1-5 /duong/dan/lenh
+# Sửa lịch của mình
+`crontab -e` mở trình soạn thảo, `-l` xem, `-r` xóa hết. Cron chạy với PATH rất ngắn nên hãy ghi đường dẫn đầy đủ. Dùng `>> file 2>&1` để ghi log.
+$ crontab -e
+$ crontab -l
+# Lịch của hệ thống
+`/etc/crontab` và `/etc/cron.d` có thêm cột tên người chạy. Các thư mục `/etc/cron.daily`, `cron.weekly` chứa script chạy theo chu kỳ. `anacron` chạy bù khi máy tắt đúng giờ.
+# Giới hạn người dùng
+Nếu có `/etc/cron.allow` thì chỉ những tên trong đó được dùng `crontab`. Nếu không có, `/etc/cron.deny` liệt kê người bị cấm. `at` có `/etc/at.allow` tương tự.
+# Chạy một lần và systemd timer
+`at` hẹn chạy một lần, `atq` xem, `atrm` xóa. systemd timer là cách mới, có log trong journal. Hãy thử hẹn một việc bằng `at`.
+$ echo 'date >> ~/thu-at.txt' | at now + 1 hour
+$ atq
+$ systemctl list-timers
+> Dòng cần thêm: 0 2 * * * /usr/local/bin/sao-luu-dem >> /home/hocvien/sao-luu.log 2>&1
+> Tạo file cho phép: echo hocvien | sudo tee /etc/cron.allow
+! `* 2 * * *` chạy 60 lần, mỗi phút một lần từ 2:00 tới 2:59.
+! Ký tự `%` trong dòng cron có nghĩa đặc biệt. Viết `\%` khi dùng trong `date +\%F`.
+=chuan-bi
+printf '#!/bin/bash\necho "$(date) sao luu xong"\n' > /usr/local/bin/sao-luu-dem; chmod 755 /usr/local/bin/sao-luu-dem; rm -f /etc/cron.allow /etc/cron.deny; crontab -u hocvien -r 2>/dev/null; id thu >/dev/null 2>&1 || useradd -m -s /bin/bash thu; systemctl start cron atd
+=kiem Dòng cron chạy lúc 2 giờ sáng mỗi ngày
+l="$(crontab -u hocvien -l 2>/dev/null | grep -v '^#' | grep sao-luu-dem)"; [[ -n $l ]] || loi "hocvien chưa có dòng cron cho sao-luu-dem."; grep -Eq '^ *0+ +0?2 +\* +\* +\* ' <<< "$l" || loi "Giờ chưa đúng: $l"
+=kiem Kết quả và lỗi đều ghi nối vào log
+l="$(crontab -u hocvien -l 2>/dev/null | grep -v '^#' | grep sao-luu-dem)"; grep -Eq '(>> *(/home/hocvien|~|\$HOME)/sao-luu\.log +2>&1|&>> *(/home/hocvien|~|\$HOME)/sao-luu\.log)' <<< "$l" || loi "Dòng cron chưa ghi nối cả kết quả lẫn lỗi vào sao-luu.log."
+=kiem Chỉ hocvien và root được dùng cron
+[[ -f /etc/cron.allow ]] || loi "Chưa có /etc/cron.allow."; ! sudo -u thu crontab -l 2>&1 | grep -q 'no crontab' || loi "Tài khoản thu vẫn dùng được cron."; sudo -u hocvien crontab -l >/dev/null 2>&1 || loi "hocvien không còn dùng được cron."
+=kiem Có một việc đang hẹn bằng at
+[[ -n $(atq) ]] || loi "Hàng đợi của at đang trống."
+=giai
+echo '0 2 * * * /usr/local/bin/sao-luu-dem >> /home/hocvien/sao-luu.log 2>&1' | crontab -
+crontab -l
+echo hocvien | sudo tee /etc/cron.allow
+echo 'date >> ~/thu-at.txt' | at now + 1 hour
+atq
+=== 107.3
+~ Chi nhánh gửi sang một file khách hàng, mở lên thấy dấu tiếng Việt biến thành ký tự lạ. Ngoài ra máy chủ đang để giờ UTC nên giờ trong log lệch 7 tiếng so với thực tế.
+? File nhận được là `~/khach-hang.txt`, tạo trên Windows với bảng mã CP1258.
+? Script `/srv/bao-cao/tong.sh` chỉ chạy đúng khi ngôn ngữ là C.
+# Bảng mã
+UTF-8 là chuẩn hiện nay. File cũ tiếng Việt có thể dùng CP1258, TCVN3 hoặc VNI. `file` đoán bảng mã, không phải lúc nào cũng đúng.
+$ file ~/khach-hang.txt
+$ cat ~/khach-hang.txt
+# Chuyển bảng mã
+`iconv -f nguồn -t đích` chuyển đổi, `iconv -l` liệt kê các bảng mã. Ghi ra file mới `~/khach-hang-utf8.txt`, không ghi đè file gốc.
+$ iconv -l | grep 1258
+$ iconv -f BANG-MA-CU -t UTF-8 vao.txt > ra.txt
+# Múi giờ
+`/etc/localtime` là liên kết tới file trong `/usr/share/zoneinfo`. Dùng `timedatectl` hoặc tự tạo liên kết. `tzselect` giúp tìm tên múi giờ. Việt Nam là `Asia/Ho_Chi_Minh`.
+$ timedatectl list-timezones | grep Asia/Ho
+$ sudo timedatectl set-timezone TEN-MUI-GIO
+$ TZ=Asia/Tokyo date
+# Ngôn ngữ
+`locale` in các biến đang dùng. `LC_ALL` đè mọi biến `LC_*` khác, `LANG` là giá trị mặc định. `LANG=C` cho kết quả tiếng Anh và sắp xếp theo mã byte, hợp với script. Chạy tong.sh với `LC_ALL=C`, lưu kết quả vào `~/tong.txt`.
+$ locale
+$ LC_ALL=C ls --help | head -n 2
+> Nếu timedatectl không chạy được, dùng: sudo ln -sfn /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime
+> Đặt biến ngay trước lệnh thì biến chỉ có tác dụng cho lệnh đó.
+! `iconv ... file > file` với cùng một tên sẽ làm rỗng file trước khi đọc.
+! Đổi múi giờ không đổi giờ thực của hệ thống, chỉ đổi cách hiển thị. Dịch vụ đang chạy cần khởi động lại để dùng múi giờ mới.
+=chuan-bi
+printf 'Nguyễn Thị Hồng;Hà Nội\nTrần Văn Dũng;Đà Nẵng\nLê Quốc Bảo;Huế\n' | python3 -c "
+import sys,unicodedata
+K='\u0300\u0301\u0303\u0309\u0323'
+o=b''
+for c in sys.stdin.read():
+    d=unicodedata.normalize('NFD',c); g=''.join(x for x in d if x not in K); t=[x for x in d if x in K]
+    o+=unicodedata.normalize('NFC',g).encode('cp1258')+''.join(t).encode('cp1258')
+open('/home/hocvien/khach-hang.txt','wb').write(o)"; chown hocvien: $U/khach-hang.txt
+mkdir -p /srv/bao-cao; printf '#!/bin/bash\n[[ $(locale 2>/dev/null | sed -n "s/^LC_NUMERIC=//p" | tr -d \\") == C ]] || { echo "Can chay voi ngon ngu C" >&2; exit 1; }\necho "Tong: 1234.50"\n' > /srv/bao-cao/tong.sh; chmod 755 /srv/bao-cao/tong.sh; ln -sfn /usr/share/zoneinfo/Etc/UTC /etc/localtime; echo Etc/UTC > /etc/timezone
+=kiem File đã chuyển sang UTF-8 đúng dấu
+f=$U/khach-hang-utf8.txt; [[ -s $f ]] || loi "Chưa có ~/khach-hang-utf8.txt."; python3 -c "
+import unicodedata,sys
+try: s=unicodedata.normalize('NFC',open('$f',encoding='utf-8').read())
+except UnicodeDecodeError: sys.exit(1)
+sys.exit(0 if 'Nguyễn Thị Hồng' in s and 'Đà Nẵng' in s else 1)" || loi "File chưa phải UTF-8 hoặc dấu chưa đúng. Kiểm tra lại bảng mã nguồn."
+=kiem Múi giờ là Asia/Ho_Chi_Minh
+[[ $(readlink -f /etc/localtime) == */Asia/Ho_Chi_Minh || $(readlink /etc/localtime) == */Asia/Ho_Chi_Minh ]] || loi "Máy đang dùng $(readlink /etc/localtime)."
+=kiem Script chạy đúng với ngôn ngữ C
+grep -q 'Tong: 1234.50' $U/tong.txt 2>/dev/null || loi "~/tong.txt chưa có kết quả của tong.sh."
+=giai
+cat ~/khach-hang.txt
+iconv -f CP1258 -t UTF-8 ~/khach-hang.txt > ~/khach-hang-utf8.txt
+cat ~/khach-hang-utf8.txt
+sudo timedatectl set-timezone Asia/Ho_Chi_Minh
+date
+LC_ALL=C /srv/bao-cao/tong.sh > ~/tong.txt
+cat ~/tong.txt

@@ -1,0 +1,529 @@
+=== 207.1
+~ Mọi máy trong văn phòng đang hỏi DNS thẳng ra ngoài, vừa chậm vừa tốn đường truyền. Bạn dựng một máy DNS lưu tạm cho nội bộ: lần đầu hỏi ra ngoài, các lần sau trả lời ngay từ bộ nhớ.
+? may01 có địa chỉ văn phòng `10.53.0.1`, mạng văn phòng là `10.53.0.0/24`.
+? DNS cấp trên là `10.53.1.1`. Tên dùng để thử là `www.vi-du.test`.
+? Mạng khách `10.53.9.0/24` không được phép hỏi máy này.
+# Hiểu vai trò
+Máy lưu tạm không giữ dữ liệu của tên miền nào, nó chỉ hỏi hộ và nhớ kết quả trong thời gian TTL. BIND đọc `/etc/bind/named.conf`, phần tùy chọn chung nằm trong `named.conf.options`.
+$ cat /etc/bind/named.conf.options
+# Giới hạn ai được hỏi
+Tạo danh sách bằng `acl` rồi dùng trong `allow-query`. Máy DNS mở cho cả Internet sẽ bị lợi dụng để tấn công nơi khác.
+$ sudo nano /etc/bind/named.conf.options
+# Chuyển câu hỏi lên cấp trên
+Trong khối `options`, khai báo `forwarders` với địa chỉ cấp trên và `forward only;`. DNS cấp trên trong lab không có chữ ký, nên đặt `dnssec-validation no;`. Ngoài thực tế hãy để `auto`.
+# Kiểm tra cú pháp rồi chạy
+`named-checkconf` không in gì nghĩa là đúng. Thiếu dấu `;` là lỗi hay gặp nhất.
+$ sudo named-checkconf
+$ sudo systemctl enable --now named
+# Thử và xem bộ nhớ tạm
+Hỏi hai lần và so sánh `Query time`. `rndc` điều khiển BIND đang chạy: xem trạng thái, xóa bộ nhớ tạm, bật ghi câu hỏi.
+$ dig @127.0.0.1 www.vi-du.test
+$ sudo rndc status
+$ sudo rndc flush
+> Khung cần có: acl noi-bo { 127.0.0.0/8; 10.53.0.0/24; };
+> Trong options: allow-query { noi-bo; }; forwarders { 10.53.1.1; }; forward only;
+! Lỗi `SERVFAIL` khi có forwarders thường do kiểm tra DNSSEC. Xem `journalctl -u named`.
+! Khối `acl` phải nằm ngoài và phía trên khối `options`.
+=chuan-bi
+for n in tren vanphong khach; do ip netns add $n; ip -n $n link set lo up; done; i=0; for x in "tren 10.53.1" "vanphong 10.53.0" "khach 10.53.9"; do set -- $x; ip link add v-$1 type veth peer name eth0 netns $1; ip link set v-$1 up; ip -n $1 link set eth0 up; done
+ip addr add 10.53.1.2/24 dev v-tren; ip -n tren addr add 10.53.1.1/24 dev eth0; ip addr add 10.53.0.1/24 dev v-vanphong; ip -n vanphong addr add 10.53.0.20/24 dev eth0; ip addr add 10.53.9.1/24 dev v-khach; ip -n khach addr add 10.53.9.20/24 dev eth0; ip -n khach route add default via 10.53.9.1; ip -n vanphong route add default via 10.53.0.1
+mkdir -p /run/tren; cat > /run/tren/named.conf <<'X'
+options { directory "/run/tren"; pid-file "/run/tren/pid"; session-keyfile "/run/tren/sk"; listen-on { 10.53.1.1; }; listen-on-v6 { none; }; recursion no; dnssec-validation no; };
+controls { };
+zone "vi-du.test" { type master; file "/run/tren/db"; };
+X
+printf '$TTL 300\n@ SOA ns.vi-du.test. admin.vi-du.test. 1 3600 600 86400 300\n@ NS ns\nns A 10.53.1.1\nwww A 203.0.113.10\napi A 203.0.113.11\n' > /run/tren/db; chown -R bind: /run/tren; systemd-run -q --collect --unit=dns-tren ip netns exec tren named -f -u bind -c /run/tren/named.conf
+systemctl stop named 2>/dev/null; cho 'dig +time=1 +tries=1 @10.53.1.1 www.vi-du.test | grep -q 203.0.113.10' 40
+=kiem Phân giải qua 127.0.0.1
+systemctl is-active -q named || loi "Dịch vụ named chưa chạy."; cho "dig +short +time=2 +tries=1 @127.0.0.1 www.vi-du.test | grep -qx 203.0.113.10" 6 || loi "Hỏi www.vi-du.test qua 127.0.0.1 chưa ra 203.0.113.10."
+=kiem Chỉ nội bộ được hỏi
+ip netns exec vanphong dig +short +time=3 +tries=1 @10.53.0.1 api.vi-du.test | grep -qx 203.0.113.11 || loi "Máy trong văn phòng (10.53.0.20) chưa hỏi được."; o="$(ip netns exec khach dig +time=3 +tries=1 @10.53.9.1 www.vi-du.test)"; ! grep -q '203.0.113' <<< "$o" || loi "Máy của khách (10.53.9.20) vẫn hỏi được."; ip netns exec khach dig +time=3 +tries=1 @10.53.0.1 www.vi-du.test | grep -q '203.0.113' && loi "Máy của khách vẫn hỏi được qua 10.53.0.1."; true
+=kiem Cấu hình đúng cú pháp và chuyển lên cấp trên
+o="$(named-checkconf 2>&1)" || loi "named-checkconf báo: $o"; named-checkconf -p | grep -A3 forwarders | grep -q '10.53.1.1' || loi "Chưa khai báo forwarders 10.53.1.1."
+=giai
+sudo tee /etc/bind/named.conf.options > /dev/null <<'X'
+acl noi-bo { 127.0.0.0/8; 10.53.0.0/24; };
+options {
+    directory "/var/cache/bind";
+    allow-query { noi-bo; };
+    recursion yes;
+    forwarders { 10.53.1.1; };
+    forward only;
+    dnssec-validation no;
+};
+X
+sudo named-checkconf
+sudo systemctl enable --now named
+sleep 3
+dig @127.0.0.1 www.vi-du.test | grep -E 'IN|Query time'
+dig @127.0.0.1 www.vi-du.test | grep 'Query time'
+sudo rndc status | head -n 4
+=== 207.2
+~ Công ty tự quản lý tên miền nội bộ cong-ty.test. Trang web vừa chuyển sang máy mới và phòng hành chính cần địa chỉ thư, nhưng vùng DNS vẫn là bản cũ.
+? File vùng xuôi: `/etc/bind/db.cong-ty.test`, đã khai báo sẵn trong `named.conf.local`.
+? Cần có: `www` là `192.168.10.80`, `mail` là `192.168.10.25`, `web` là bí danh của `www`, thư của tên miền chuyển về `mail`.
+? Cần thêm vùng ngược cho mạng `192.168.10.0/24`.
+# Đọc file vùng
+Dòng `SOA` mở đầu vùng, số đầu tiên trong ngoặc là serial. `@` là tên miền của vùng. Tên không có dấu chấm cuối được tự nối thêm tên miền.
+$ cat /etc/bind/db.cong-ty.test
+# Sửa và thêm bản ghi
+`A` là tên ra IP, `CNAME` là bí danh, `MX` là nơi nhận thư kèm số ưu tiên, `NS` là máy chủ của vùng.
+$ sudo nano /etc/bind/db.cong-ty.test
+# Tăng serial
+Máy phụ chỉ chép lại khi serial lớn hơn. Quy ước phổ biến là ngày cộng hai chữ số, ví dụ `2026123002`.
+$ sudo named-checkzone cong-ty.test /etc/bind/db.cong-ty.test
+# Tạo vùng ngược
+Tên vùng ngược viết ngược ba phần đầu của mạng: `10.168.192.in-addr.arpa`. Bản ghi `PTR` ghép số cuối của IP với tên đầy đủ, có dấu chấm cuối.
+$ sudo cp /etc/bind/db.cong-ty.test /etc/bind/db.192.168.10
+$ sudo nano /etc/bind/named.conf.local
+# Nạp lại và kiểm tra
+$ sudo rndc reload
+$ dig @127.0.0.1 cong-ty.test MX
+$ dig @127.0.0.1 -x 192.168.10.80
+> Bản ghi thư: @ IN MX 10 mail.cong-ty.test.
+> Trong vùng ngược: 80 IN PTR www.cong-ty.test. và 25 IN PTR mail.cong-ty.test.
+! Quên dấu chấm cuối thì `mail.cong-ty.test` trở thành `mail.cong-ty.test.cong-ty.test`.
+! `MX` không được trỏ tới một `CNAME`.
+=chuan-bi
+systemctl stop named 2>/dev/null; cat > /etc/bind/db.cong-ty.test <<'X'
+$TTL 3600
+@       IN SOA  ns1.cong-ty.test. admin.cong-ty.test. (
+                2026123001 ; serial
+                3600       ; làm mới
+                600        ; thử lại
+                604800     ; hết hạn
+                300 )      ; nhớ kết quả không có
+@       IN NS   ns1.cong-ty.test.
+ns1     IN A    192.168.10.2
+www     IN A    192.168.10.8
+X
+echo 'zone "cong-ty.test" { type master; file "/etc/bind/db.cong-ty.test"; };' > /etc/bind/named.conf.local; rm -f /etc/bind/db.192.168.10; printf 'options {\n    directory "/var/cache/bind";\n    dnssec-validation no;\n    recursion no;\n};\n' > /etc/bind/named.conf.options; systemctl start named; cho 'dig +time=1 +tries=1 @127.0.0.1 www.cong-ty.test | grep -q 192.168' 40
+=kiem Bản ghi www, web, mail và MX đúng
+q() { dig +short +time=2 +tries=2 @127.0.0.1 "$@"; }; [[ $(q www.cong-ty.test) == 192.168.10.80 ]] || loi "www.cong-ty.test đang là $(q www.cong-ty.test)."; [[ $(q mail.cong-ty.test) == 192.168.10.25 ]] || loi "mail.cong-ty.test chưa đúng."; [[ $(q web.cong-ty.test CNAME) == www.cong-ty.test. ]] || loi "web chưa phải bí danh của www."; [[ $(q cong-ty.test MX) == *' mail.cong-ty.test.' ]] || loi "Bản ghi MX đang là: $(q cong-ty.test MX)"
+=kiem Tra ngược đúng
+q() { dig +short +time=2 +tries=2 @127.0.0.1 "$@"; }; [[ $(q -x 192.168.10.80) == www.cong-ty.test. ]] || loi "Tra ngược 192.168.10.80 ra: $(q -x 192.168.10.80)"; [[ $(q -x 192.168.10.25) == mail.cong-ty.test. ]] || loi "Tra ngược 192.168.10.25 ra: $(q -x 192.168.10.25)"
+=kiem Serial đã tăng
+s=$(dig +short @127.0.0.1 cong-ty.test SOA | awk '{print $3}'); [[ ${s:-0} -gt 2026123001 ]] || loi "Serial đang chạy là ${s:-không đọc được}, chưa lớn hơn 2026123001."
+=giai
+sudo tee /etc/bind/db.cong-ty.test > /dev/null <<'X'
+$TTL 3600
+@       IN SOA  ns1.cong-ty.test. admin.cong-ty.test. ( 2026123002 3600 600 604800 300 )
+@       IN NS   ns1.cong-ty.test.
+@       IN MX   10 mail.cong-ty.test.
+ns1     IN A    192.168.10.2
+www     IN A    192.168.10.80
+mail    IN A    192.168.10.25
+web     IN CNAME www
+X
+sudo tee /etc/bind/db.192.168.10 > /dev/null <<'X'
+$TTL 3600
+@       IN SOA  ns1.cong-ty.test. admin.cong-ty.test. ( 2026123001 3600 600 604800 300 )
+@       IN NS   ns1.cong-ty.test.
+2       IN PTR  ns1.cong-ty.test.
+25      IN PTR  mail.cong-ty.test.
+80      IN PTR  www.cong-ty.test.
+X
+echo 'zone "10.168.192.in-addr.arpa" { type master; file "/etc/bind/db.192.168.10"; };' | sudo tee -a /etc/bind/named.conf.local
+sudo named-checkzone cong-ty.test /etc/bind/db.cong-ty.test
+sudo named-checkzone 10.168.192.in-addr.arpa /etc/bind/db.192.168.10
+sudo rndc reload
+sleep 2
+dig +short @127.0.0.1 cong-ty.test MX
+dig +short @127.0.0.1 -x 192.168.10.80
+=== 207.3
+~ Người kiểm thử vừa tải được toàn bộ danh sách máy của công ty chỉ bằng một lệnh dig. Ngoài ra BIND đang chạy bằng root và vùng chưa được ký. Bạn khắc phục cả ba điểm.
+? Vùng `cong-ty.test`, file `/var/lib/bind/db.cong-ty.test`.
+? Khóa TSIG cần đặt tên `chep-vung`, lưu ở `/etc/bind/chep-vung.key`.
+? Tham số chạy của BIND nằm trong `/etc/default/named`.
+# Thử cách kẻ tấn công làm
+`AXFR` là yêu cầu chép toàn bộ vùng. Chỉ máy DNS phụ mới cần quyền này.
+$ dig @127.0.0.1 cong-ty.test AXFR
+# Chỉ cho chép khi có khóa TSIG
+TSIG ký câu hỏi bằng khóa bí mật chung. Đưa khóa vào cấu hình bằng `include`, rồi dùng `allow-transfer`.
+$ sudo tsig-keygen chep-vung | sudo tee /etc/bind/chep-vung.key
+$ sudo chown root:bind /etc/bind/chep-vung.key
+$ sudo chmod 640 /etc/bind/chep-vung.key
+# Ký vùng bằng DNSSEC
+Chữ ký giúp bên hỏi biết câu trả lời không bị sửa. BIND mới tự tạo khóa và ký khi có `dnssec-policy default;` cùng `inline-signing yes;`. Cách làm tay dùng `dnssec-keygen` và `dnssec-signzone`.
+$ sudo nano /etc/bind/named.conf.local
+# Bỏ quyền root
+Tham số `-u` chọn tài khoản chạy. Trả lại quyền thư mục làm việc cho `bind` vì trước đó root đã tạo file ở đây.
+$ sudo nano /etc/default/named
+$ sudo chown -R bind: /var/cache/bind /var/lib/bind
+$ sudo systemctl restart named
+# Kiểm tra lại
+$ dig @127.0.0.1 cong-ty.test AXFR
+$ sudo dig -k /etc/bind/chep-vung.key @127.0.0.1 cong-ty.test AXFR
+$ dig @127.0.0.1 cong-ty.test DNSKEY +short
+> Trong khối zone: allow-transfer { key chep-vung; }; dnssec-policy default; inline-signing yes;
+> Dòng include "/etc/bind/chep-vung.key"; phải nằm trước khối zone.
+! Giờ hai máy lệch quá 5 phút thì TSIG bị từ chối với lỗi `BADTIME`.
+! Ký xong còn phải gửi bản ghi `DS` cho nhà đăng ký tên miền thì chuỗi tin cậy mới hoàn chỉnh.
+=chuan-bi
+systemctl stop named 2>/dev/null; printf '$TTL 3600\n@ IN SOA ns1 admin 2026123001 3600 600 604800 300\n@ IN NS ns1\nns1 IN A 192.168.10.2\nwww IN A 192.168.10.80\nketoan IN A 192.168.10.31\nmay-luong IN A 192.168.10.32\n' > /var/lib/bind/db.cong-ty.test; printf 'zone "cong-ty.test" {\n    type master;\n    file "/var/lib/bind/db.cong-ty.test";\n    allow-transfer { any; };\n};\n' > /etc/bind/named.conf.local; printf 'options {\n    directory "/var/cache/bind";\n    dnssec-validation no;\n    recursion no;\n};\n' > /etc/bind/named.conf.options; rm -f /etc/bind/chep-vung.key; printf 'RESOLVCONF=no\nOPTIONS="-u root"\n' > /etc/default/named; chown -R root: /var/cache/bind /var/lib/bind; systemctl restart named; cho 'dig +time=1 +tries=1 @127.0.0.1 www.cong-ty.test | grep -q 192.168' 40
+=kiem Chỉ chép được vùng khi có khóa TSIG
+dig +time=3 @127.0.0.1 www.cong-ty.test +short | grep -q 192.168.10.80 || loi "BIND không trả lời cho www.cong-ty.test."; ! dig +time=3 @127.0.0.1 cong-ty.test AXFR | grep -q may-luong || loi "Ai cũng chép được vùng."; [[ -f /etc/bind/chep-vung.key ]] || loi "Chưa có /etc/bind/chep-vung.key."; dig -k /etc/bind/chep-vung.key +time=3 @127.0.0.1 cong-ty.test AXFR | grep -q may-luong || loi "Dùng khóa chep-vung vẫn không chép được."; [[ $(stat -c %a /etc/bind/chep-vung.key) == 6?0 ]] || loi "File khóa đang cho mọi người đọc."
+=kiem Vùng đã ký DNSSEC
+cho "dig @127.0.0.1 cong-ty.test DNSKEY +short | grep -q ." 16 || loi "Chưa có bản ghi DNSKEY."; dig @127.0.0.1 www.cong-ty.test +dnssec | grep -q RRSIG || loi "Câu trả lời chưa kèm chữ ký RRSIG."
+=kiem BIND không chạy bằng root
+u=$(ps -o user= -p $(systemctl show -p MainPID --value named)); [[ $u == bind ]] || loi "named đang chạy bằng tài khoản ${u:-không có}."
+=giai
+dig @127.0.0.1 cong-ty.test AXFR | head -n 8
+sudo tsig-keygen chep-vung | sudo tee /etc/bind/chep-vung.key > /dev/null
+sudo chown root:bind /etc/bind/chep-vung.key
+sudo chmod 640 /etc/bind/chep-vung.key
+sudo tee /etc/bind/named.conf.local > /dev/null <<'X'
+include "/etc/bind/chep-vung.key";
+zone "cong-ty.test" {
+    type master;
+    file "/var/lib/bind/db.cong-ty.test";
+    allow-transfer { key chep-vung; };
+    dnssec-policy default;
+    inline-signing yes;
+};
+X
+sudo sed -i 's/-u root/-u bind/' /etc/default/named
+sudo chown -R bind: /var/cache/bind /var/lib/bind
+sudo named-checkconf
+sudo systemctl restart named
+sleep 5
+dig @127.0.0.1 cong-ty.test AXFR
+dig @127.0.0.1 cong-ty.test DNSKEY +short
+=== 208.1
+~ Một máy chủ nhưng hai khách hàng: trang công ty và trang bán hàng. Mỗi trang cần tên miền, thư mục và log riêng. Khu quản trị của trang công ty phải có mật khẩu.
+? Thư mục trang: `/srv/web/cong-ty` và `/srv/web/shop`. Tên miền: `cong-ty.test` và `shop.test`.
+? Tài khoản quản trị cần tạo: `quantri`, mật khẩu `Lab-2081`.
+# Cách Apache tổ chức cấu hình
+Site viết trong `/etc/apache2/sites-available`, bật bằng `a2ensite`, tắt bằng `a2dissite`. Module tương tự với `a2enmod`. Trên Red Hat, gói tên là `httpd` và cấu hình nằm trong `/etc/httpd/conf.d`.
+$ ls /etc/apache2/sites-available /etc/apache2/sites-enabled
+# Viết hai máy chủ ảo
+Apache chọn site theo `ServerName` trong yêu cầu. Thư mục ngoài `/var/www` cần khối `<Directory>` với `Require all granted`.
+$ sudo nano /etc/apache2/sites-available/cong-ty.conf
+$ sudo nano /etc/apache2/sites-available/shop.conf
+# Tách log
+`ErrorLog` và `CustomLog` đặt trong từng site, ví dụ `${APACHE_LOG_DIR}/shop-access.log`.
+# Đặt mật khẩu cho /admin
+Tạo file mật khẩu ngoài thư mục web. `-c` tạo file mới và ghi đè file cũ nếu có.
+$ sudo htpasswd -c /etc/apache2/mat-khau quantri
+# Kiểm tra rồi nạp lại
+`reload` không ngắt người đang truy cập. `apachectl -S` liệt kê các máy chủ ảo đang dùng.
+$ sudo apachectl configtest
+$ sudo a2ensite cong-ty shop
+$ sudo systemctl restart apache2
+$ curl http://shop.test
+> Trong site cong-ty: <Location /admin> AuthType Basic, AuthName "Quan tri", AuthUserFile /etc/apache2/mat-khau, Require valid-user.
+> Thử mật khẩu: curl -u quantri:Lab-2081 http://cong-ty.test/admin/
+! Gõ `htpasswd -c` lần hai cho người thứ hai sẽ xóa người thứ nhất.
+! Mật khẩu kiểu Basic đi trên HTTP gần như không được che. Bài sau sẽ bật HTTPS.
+=chuan-bi
+systemctl stop nginx apache2 2>/dev/null; mkdir -p /srv/web/cong-ty/admin /srv/web/shop; echo '<h1>Trang cong ty</h1>' > /srv/web/cong-ty/index.html; echo '<h1>Khu quan tri</h1>' > /srv/web/cong-ty/admin/index.html; echo '<h1>Cua hang</h1>' > /srv/web/shop/index.html; sed -i '/cong-ty.test\|shop.test/d' /etc/hosts; echo '127.0.0.1 cong-ty.test shop.test' >> /etc/hosts; rm -f /etc/apache2/sites-enabled/{cong-ty,shop}* /etc/apache2/mat-khau
+=kiem Hai tên miền ra đúng trang
+systemctl is-active -q apache2 || loi "Apache chưa chạy."; curl -s -m 8 http://cong-ty.test/ | grep -q 'Trang cong ty' || loi "http://cong-ty.test chưa ra trang công ty."; curl -s -m 8 http://shop.test/ | grep -q 'Cua hang' || loi "http://shop.test chưa ra trang bán hàng."
+=kiem /admin đòi mật khẩu
+m=$(curl -s -m 8 -o /dev/null -w '%{http_code}' http://cong-ty.test/admin/); [[ $m == 401 ]] || loi "Vào /admin/ không có mật khẩu nhận mã $m, cần 401."; curl -s -m 8 -u quantri:Lab-2081 http://cong-ty.test/admin/ | grep -q 'Khu quan tri' || loi "Đăng nhập bằng quantri chưa được."; [[ $(curl -s -m 8 -o /dev/null -w '%{http_code}' http://cong-ty.test/) == 200 ]] || loi "Trang chính cũng bị đòi mật khẩu."
+=kiem Mỗi site có log riêng
+d=/kt-$RANDOM; curl -s http://cong-ty.test$d-a http://shop.test$d-b -o /dev/null -o /dev/null; sleep 1; a=$(grep -l -- "$d-a" /var/log/apache2/*.log); b=$(grep -l -- "$d-b" /var/log/apache2/*.log); [[ -n $a && -n $b ]] || loi "Không thấy log truy cập trong /var/log/apache2."; [[ $a != "$b" ]] || loi "Hai site đang ghi chung vào $a."
+=giai
+sudo tee /etc/apache2/sites-available/cong-ty.conf > /dev/null <<'X'
+<VirtualHost *:80>
+    ServerName cong-ty.test
+    DocumentRoot /srv/web/cong-ty
+    ErrorLog ${APACHE_LOG_DIR}/cong-ty-error.log
+    CustomLog ${APACHE_LOG_DIR}/cong-ty-access.log combined
+    <Directory /srv/web/cong-ty>
+        Require all granted
+    </Directory>
+    <Location /admin>
+        AuthType Basic
+        AuthName "Quan tri"
+        AuthUserFile /etc/apache2/mat-khau
+        Require valid-user
+    </Location>
+</VirtualHost>
+X
+sudo tee /etc/apache2/sites-available/shop.conf > /dev/null <<'X'
+<VirtualHost *:80>
+    ServerName shop.test
+    DocumentRoot /srv/web/shop
+    ErrorLog ${APACHE_LOG_DIR}/shop-error.log
+    CustomLog ${APACHE_LOG_DIR}/shop-access.log combined
+    <Directory /srv/web/shop>
+        Require all granted
+    </Directory>
+</VirtualHost>
+X
+sudo htpasswd -bc /etc/apache2/mat-khau quantri Lab-2081
+sudo a2ensite cong-ty shop
+sudo apachectl configtest
+sudo systemctl restart apache2
+sudo apachectl -S
+curl http://cong-ty.test
+curl http://shop.test
+curl -I http://cong-ty.test/admin/
+=== 208.2
+~ Trình duyệt đang cảnh báo trang công ty là không an toàn. Bộ phận kiểm tra còn báo máy chủ nhận cả TLS 1.0 và 1.1, hai giao thức đã bị khai tử. Bạn bật HTTPS và chỉ giữ giao thức mới.
+? Trang `http://cong-ty.test` đang chạy bằng Apache, site nằm ở `/etc/apache2/sites-available/cong-ty.conf`.
+? Khóa đặt ở `/etc/ssl/private/cong-ty.key`, chứng chỉ ở `/etc/ssl/certs/cong-ty.crt`.
+# Tạo khóa và chứng chỉ tự ký
+Thực tế bạn gửi CSR cho nhà cung cấp, hoặc dùng Let's Encrypt qua `certbot`. Trong lab, chứng chỉ tự ký là đủ. Trình duyệt kiểm tra tên trong `subjectAltName`.
+$ sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 90 -subj /CN=cong-ty.test -addext subjectAltName=DNS:cong-ty.test -keyout KHOA -out CHUNG-CHI
+$ sudo chmod 600 KHOA
+# Bật module và site cổng 443
+Site HTTPS cần ba dòng: `SSLEngine on`, `SSLCertificateFile`, `SSLCertificateKeyFile`. Nhiều tên miền dùng chung một IP được nhờ SNI.
+$ sudo a2enmod ssl
+$ sudo nano /etc/apache2/sites-available/cong-ty.conf
+# Chỉ nhận TLS 1.2 và 1.3
+Sửa `SSLProtocol` trong `/etc/apache2/mods-available/ssl.conf`.
+$ grep -n SSLProtocol /etc/apache2/mods-available/ssl.conf
+# Chuyển HTTP sang HTTPS
+Trong site cổng 80 chỉ cần một dòng `Redirect permanent`.
+$ sudo systemctl restart apache2
+$ curl -I http://cong-ty.test
+# Kiểm tra bắt tay TLS
+$ curl -k https://cong-ty.test
+$ openssl s_client -connect cong-ty.test:443 -tls1_2 < /dev/null | grep Protocol
+> SSLProtocol -all +TLSv1.2 +TLSv1.3
+> Redirect permanent / https://cong-ty.test/
+! Khóa riêng mà người khác đọc được thì phải coi như đã lộ và cấp lại chứng chỉ.
+! Chứng chỉ hết hạn là nguyên nhân sập web rất phổ biến. Hãy đặt cảnh báo trước 30 ngày.
+=chuan-bi
+systemctl stop nginx apache2 2>/dev/null; mkdir -p /srv/web/cong-ty; echo '<h1>Trang cong ty</h1>' > /srv/web/cong-ty/index.html; sed -i '/cong-ty.test/d' /etc/hosts; echo '127.0.0.1 cong-ty.test' >> /etc/hosts; rm -f /etc/apache2/sites-enabled/* /etc/ssl/private/cong-ty.key /etc/ssl/certs/cong-ty.crt
+printf '<VirtualHost *:80>\n    ServerName cong-ty.test\n    DocumentRoot /srv/web/cong-ty\n    <Directory /srv/web/cong-ty>\n        Require all granted\n    </Directory>\n</VirtualHost>\n' > /etc/apache2/sites-available/cong-ty.conf; f=/etc/apache2/mods-available/ssl.conf; sed -i 's/^\s*SSLProtocol.*/\tSSLProtocol all -SSLv3/; s/^\s*SSLCipherSuite.*/\tSSLCipherSuite ALL:@SECLEVEL=0/' $f; a2ensite -q cong-ty; a2dismod -qf ssl; systemctl start apache2
+=kiem HTTPS hoạt động với đúng tên miền
+o="$(curl -sk -m 15 https://cong-ty.test/)"; grep -q 'Trang cong ty' <<< "$o" || loi "https://cong-ty.test chưa ra trang công ty."; openssl x509 -in /etc/ssl/certs/cong-ty.crt -noout -ext subjectAltName 2>/dev/null | grep -q 'DNS:cong-ty.test' || loi "Chứng chỉ chưa có tên cong-ty.test trong subjectAltName."; p=$(stat -c %a /etc/ssl/private/cong-ty.key 2>/dev/null); [[ $p == 6[04]0 || $p == 400 ]] || loi "Quyền của file khóa là ${p:-chưa có file}."
+=kiem Chỉ nhận TLS 1.2 trở lên
+t() { openssl s_client -connect cong-ty.test:443 $1 -cipher ALL:@SECLEVEL=0 < /dev/null 2>/dev/null | grep -q 'BEGIN CERT'; }; t -tls1_2 || loi "Chưa kết nối được bằng TLS 1.2."; ! t -tls1_1 || loi "Máy chủ vẫn nhận TLS 1.1."; ! t -tls1 || loi "Máy chủ vẫn nhận TLS 1.0."
+=kiem HTTP tự chuyển sang HTTPS
+o="$(curl -sI -m 8 http://cong-ty.test/ | tr -d '\r')"; grep -Eq '^HTTP/1.1 30[18]' <<< "$o" && grep -iq '^location: https://cong-ty.test' <<< "$o" || loi "Cổng 80 chưa chuyển sang https, đang trả: $(head -1 <<< "$o")"
+=giai
+sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 90 -subj /CN=cong-ty.test -addext subjectAltName=DNS:cong-ty.test -keyout /etc/ssl/private/cong-ty.key -out /etc/ssl/certs/cong-ty.crt
+sudo chmod 600 /etc/ssl/private/cong-ty.key
+sudo a2enmod ssl
+sudo tee /etc/apache2/sites-available/cong-ty.conf > /dev/null <<'X'
+<VirtualHost *:80>
+    ServerName cong-ty.test
+    Redirect permanent / https://cong-ty.test/
+</VirtualHost>
+<VirtualHost *:443>
+    ServerName cong-ty.test
+    DocumentRoot /srv/web/cong-ty
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/cong-ty.crt
+    SSLCertificateKeyFile /etc/ssl/private/cong-ty.key
+    <Directory /srv/web/cong-ty>
+        Require all granted
+    </Directory>
+</VirtualHost>
+X
+sudo sed -i 's/^\s*SSLProtocol.*/SSLProtocol -all +TLSv1.2 +TLSv1.3/' /etc/apache2/mods-available/ssl.conf
+sudo apachectl configtest
+sudo systemctl restart apache2
+curl -I http://cong-ty.test
+curl -k https://cong-ty.test
+=== 208.3
+~ Giám đốc yêu cầu phòng kế toán không vào mạng xã hội trong giờ làm, còn đường truyền cả công ty thì luôn nghẽn vì mọi người tải cùng một file. Một máy proxy lưu tạm giải quyết cả hai.
+? may01 có địa chỉ `10.90.0.1`, Squid nghe cổng 3128.
+? Phòng kế toán dùng mạng `10.90.1.0/24`, kỹ thuật dùng `10.90.2.0/24`.
+? Trang cần chặn: `mang-xa-hoi.test`. Trang bình thường: `tin-tuc.test`.
+? Chạy lệnh như máy kế toán: `sudo ip netns exec ketoan lệnh`. Tương tự với `kythuat`.
+# Thử khi chưa có proxy
+Hai máy trong phòng không ra ngoài trực tiếp được, chỉ đi qua proxy.
+$ sudo ip netns exec ketoan curl -m 5 -x http://10.90.1.1:3128 http://tin-tuc.test
+# Khai báo danh sách kiểm soát
+`acl` đặt tên cho một điều kiện, `http_access` cho phép hoặc chặn. Squid đọc từ trên xuống và dừng ở dòng khớp đầu tiên. Viết vào `/etc/squid/conf.d/cong-ty.conf`.
+$ sudo nano /etc/squid/conf.d/cong-ty.conf
+$ sudo squid -k parse
+# Chạy Squid
+$ sudo systemctl enable --now squid
+# Xem bộ nhớ đệm hoạt động
+Tải hai lần và nhìn tiêu đề `X-Cache`. `MISS` là lấy từ nguồn, `HIT` là lấy từ bộ đệm. Log ở `/var/log/squid/access.log`.
+$ sudo ip netns exec kythuat curl -sI -x http://10.90.2.1:3128 http://tin-tuc.test/bao.html
+> acl ketoan src 10.90.1.0/24 và acl mxh dstdomain .mang-xa-hoi.test
+> Thứ tự: http_access deny ketoan mxh trước, rồi mới http_access allow ketoan và allow kythuat.
+! Đặt dòng allow lên trước dòng deny thì lệnh chặn không bao giờ có tác dụng.
+! Với trang HTTPS, Squid chỉ thấy tên miền trong lệnh CONNECT, không lưu tạm được nội dung.
+=chuan-bi
+systemctl stop squid nginx apache2 2>/dev/null; for x in "ketoan 10.90.1" "kythuat 10.90.2" "ngoai 203.0.113"; do set -- $x; ip netns add $1; ip -n $1 link set lo up; ip link add v-$1 type veth peer name eth0 netns $1; ip addr add $2.1/24 dev v-$1; ip link set v-$1 up; ip -n $1 addr add $2.10/24 dev eth0; ip -n $1 link set eth0 up; done; ip addr add 10.90.0.1/32 dev lo; for n in ketoan kythuat; do ip -n $n route add 10.90.0.1 via $(ip -n $n -4 route | awk '{print $NF; exit}' | sed 's/\.10$/.1/'); done
+mkdir -p /srv/ngoai; echo 'Tin tuc hom nay' > /srv/ngoai/index.html; echo 'Bai bao dai' > /srv/ngoai/bao.html; touch -d '2026-06-01' /srv/ngoai/*; systemd-run -q --collect --unit=web-ngoai ip netns exec ngoai python3 -m http.server 80 -d /srv/ngoai; sed -i '/mang-xa-hoi.test/d' /etc/hosts; echo '203.0.113.10 mang-xa-hoi.test www.mang-xa-hoi.test tin-tuc.test' >> /etc/hosts; rm -f /etc/squid/conf.d/cong-ty.conf
+=kiem Hai phòng vào được trang bình thường
+systemctl is-active -q squid || loi "Squid chưa chạy."; cho "ss -tln | grep -q ':3128 '" 20; for n in 'ketoan 1' 'kythuat 2'; do set -- $n; ip netns exec $1 curl -s -m 10 -x http://10.90.$2.1:3128 http://tin-tuc.test/ | grep -q 'Tin tuc' || loi "Phòng $1 chưa vào được tin-tuc.test qua proxy."; done
+=kiem Kế toán bị chặn mạng xã hội, kỹ thuật thì không
+for h in mang-xa-hoi.test www.mang-xa-hoi.test; do m=$(ip netns exec ketoan curl -s -m 10 -o /dev/null -w '%{http_code}' -x http://10.90.1.1:3128 http://$h/); [[ $m == 403 ]] || loi "Kế toán vào $h nhận mã $m, cần 403."; done; m=$(ip netns exec kythuat curl -s -m 10 -o /dev/null -w '%{http_code}' -x http://10.90.2.1:3128 http://mang-xa-hoi.test/); [[ $m == 200 ]] || loi "Kỹ thuật vào mang-xa-hoi.test nhận mã $m, cần 200."
+=kiem Lần tải sau lấy từ bộ đệm
+c() { ip netns exec kythuat curl -s -m 10 -D- -o /dev/null -x http://10.90.2.1:3128 http://tin-tuc.test/bao.html; }; c >/dev/null; c | grep -qi '^X-Cache: HIT' || loi "Lần tải thứ hai vẫn không lấy từ bộ đệm."
+=giai
+sudo tee /etc/squid/conf.d/cong-ty.conf > /dev/null <<'X'
+acl ketoan src 10.90.1.0/24
+acl kythuat src 10.90.2.0/24
+acl mxh dstdomain .mang-xa-hoi.test
+http_access deny ketoan mxh
+http_access allow ketoan
+http_access allow kythuat
+X
+sudo squid -k parse 2>&1 | grep -iE 'error|warn' ; true
+sudo systemctl enable --now squid
+sleep 3
+sudo ip netns exec ketoan curl -sI -x http://10.90.1.1:3128 http://mang-xa-hoi.test | head -n 1
+sudo ip netns exec ketoan curl -sI -x http://10.90.1.1:3128 http://tin-tuc.test | head -n 1
+=== 208.4
+~ Ứng dụng đặt hàng chạy ở cổng 3000 và chỉ nghe trong máy. Bạn đặt Nginx phía trước để khách vào qua cổng 80, Nginx tự trả ảnh và CSS, còn ứng dụng vẫn biết IP thật của khách.
+? Ứng dụng nghe ở `127.0.0.1:3000`. Trang `/ip` in ra IP mà ứng dụng nhìn thấy.
+? File tĩnh nằm ở `/srv/dat-hang/tinh`, cần phục vụ tại đường dẫn `/tinh/`.
+? may01 có địa chỉ `10.91.0.1`. Máy khách: `sudo ip netns exec khach lệnh`.
+# Proxy ngược là gì
+Khách chỉ nói chuyện với Nginx. Nginx chuyển yêu cầu về ứng dụng phía sau, nhờ đó đặt HTTPS, nén và giới hạn truy cập ở một chỗ.
+$ curl http://127.0.0.1:3000/ip
+# Viết cấu hình site
+Khối `location` khớp theo đường dẫn. `proxy_pass` chuyển về ứng dụng, `alias` trỏ thẳng tới thư mục trên ổ.
+$ sudo nano /etc/nginx/sites-available/dat-hang
+$ sudo ln -s /etc/nginx/sites-available/dat-hang /etc/nginx/sites-enabled/
+$ sudo rm /etc/nginx/sites-enabled/default
+# Gửi kèm thông tin khách
+Mặc định ứng dụng chỉ thấy IP của Nginx. Dùng `proxy_set_header` để gửi `Host` và `X-Real-IP`.
+# Kiểm tra và chạy
+$ sudo nginx -t
+$ sudo systemctl enable --now nginx
+$ sudo ip netns exec khach curl http://10.91.0.1/ip
+> proxy_set_header X-Real-IP $remote_addr;
+> location /tinh/ { alias /srv/dat-hang/tinh/; } nhớ dấu / ở cuối cả hai chỗ.
+! Lỗi 502 nghĩa là Nginx chạy nhưng không nối được ứng dụng. Kiểm tra cổng và dịch vụ phía sau.
+! Ứng dụng chỉ nên tin `X-Real-IP` khi yêu cầu tới từ chính proxy, vì khách có thể tự gửi tiêu đề này.
+=chuan-bi
+systemctl stop nginx apache2 squid 2>/dev/null; ip netns add khach; ip -n khach link set lo up; ip link add v-khach type veth peer name eth0 netns khach; ip addr add 10.91.0.1/24 dev v-khach; ip link set v-khach up; ip -n khach addr add 10.91.0.9/24 dev eth0; ip -n khach link set eth0 up; mkdir -p /srv/dat-hang/tinh; echo 'body{color:#123}' > /srv/dat-hang/tinh/kieu.css; rm -f /etc/nginx/sites-enabled/dat-hang; ln -sf /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
+cat > /srv/dat-hang/app.py <<'X'
+from http.server import *
+class H(BaseHTTPRequestHandler):
+    def do_GET(s):
+        ip = s.headers.get('X-Real-IP') or (s.headers.get('X-Forwarded-For') or s.client_address[0]).split(',')[0]
+        d = {'/ip': ip, '/': 'Ung dung dat hang'}.get(s.path)
+        s.send_response(200 if d else 404); s.end_headers(); s.wfile.write(((d or 'Ung dung khong co trang nay') + '\n').encode())
+    def log_message(s, *a): pass
+ThreadingHTTPServer(('127.0.0.1', 3000), H).serve_forever()
+X
+systemd-run -q --collect --unit=dat-hang python3 /srv/dat-hang/app.py; cho 'nc -z 127.0.0.1 3000' 60
+=kiem Cổng 80 chuyển về ứng dụng
+systemctl is-active -q nginx || loi "Nginx chưa chạy."; ip netns exec khach curl -s -m 8 http://10.91.0.1/ | grep -q 'Ung dung dat hang' || loi "Khách mở http://10.91.0.1/ chưa thấy ứng dụng."
+=kiem Ứng dụng nhận đúng IP của khách
+i=$(ip netns exec khach curl -s -m 8 http://10.91.0.1/ip); [[ $i == 10.91.0.9 ]] || loi "Ứng dụng nhìn thấy IP ${i:-trống}, cần 10.91.0.9."
+=kiem File tĩnh do Nginx trả
+o="$(ip netns exec khach curl -s -m 8 http://10.91.0.1/tinh/kieu.css)"; [[ $o == 'body{color:#123}' ]] || loi "Mở /tinh/kieu.css nhận được: $o"
+=giai
+sudo tee /etc/nginx/sites-available/dat-hang > /dev/null <<'X'
+server {
+    listen 80 default_server;
+    location /tinh/ {
+        alias /srv/dat-hang/tinh/;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+X
+sudo ln -s /etc/nginx/sites-available/dat-hang /etc/nginx/sites-enabled/
+sudo rm /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl enable --now nginx
+sudo systemctl reload nginx
+sudo ip netns exec khach curl http://10.91.0.1/ip
+sudo ip netns exec khach curl http://10.91.0.1/tinh/kieu.css
+=== 209.1
+~ Phòng kế toán dùng Windows và cần một thư mục chung trên máy chủ Linux. Chỉ kế toán được ghi, còn mọi người trong công ty đọc được thư mục biểu mẫu mà không cần tài khoản.
+? Tạo hai thư mục chia sẻ: `ketoan` trỏ tới `/srv/samba/ketoan`, `bieumau` trỏ tới `/srv/samba/bieumau`.
+? Người dùng có sẵn: `lan` thuộc nhóm `ketoan`, `minh` thuộc nhóm `kythuat`. Đặt mật khẩu Samba cho cả hai là `Lab-2091`.
+# Hai lớp quyền
+Muốn ghi được, người dùng phải qua cả quyền trong `smb.conf` lẫn quyền của file trên Linux.
+$ ls -ld /srv/samba/*
+$ id lan
+# Khai báo chia sẻ
+Thêm hai khối ở cuối `/etc/samba/smb.conf`. `valid users = @ketoan` giới hạn theo nhóm, `guest ok = yes` cho vào không cần mật khẩu, `read only` quyết định có được ghi.
+$ sudo nano /etc/samba/smb.conf
+$ testparm -s
+# Đặt quyền thư mục
+Thư mục chung nên thuộc nhóm `ketoan` và có bit SGID để file mới cùng nhóm.
+$ sudo chgrp ketoan /srv/samba/ketoan
+$ sudo chmod 2770 /srv/samba/ketoan
+# Tạo mật khẩu Samba
+Samba giữ mật khẩu riêng, tách với mật khẩu Linux.
+$ sudo smbpasswd -a lan
+# Chạy và thử
+`smbclient` là máy khách dòng lệnh. `-L` liệt kê thư mục chia sẻ, `-N` là vào với tư cách khách. Để nhập Linux vào miền Windows, dùng `security = ads`, `net ads join` và dịch vụ `winbind`.
+$ sudo systemctl enable --now smbd
+$ smbclient -N -L //localhost
+$ smbclient //localhost/ketoan -U lan
+> Khối ketoan cần: path, valid users = @ketoan, read only = no, create mask = 0660.
+> Khối bieumau cần: path, guest ok = yes, read only = yes.
+! `testparm` không báo lỗi khi đường dẫn không tồn tại. Hãy kiểm tra thư mục trước.
+! Đặt `chmod 777` cho nhanh sẽ làm mọi tài khoản trên máy đọc được sổ sách.
+=chuan-bi
+systemctl stop smbd nmbd 2>/dev/null; for g in ketoan kythuat; do groupadd -f $g; done; id lan >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin lan; id minh >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin minh; usermod -aG ketoan lan; usermod -aG kythuat minh; mkdir -p /srv/samba/{ketoan,bieumau}; chown root: /srv/samba/*; chmod 755 /srv/samba/*; echo 'Mau nghi phep' > /srv/samba/bieumau/nghi-phep.txt; echo 'So quy 2026' > /srv/samba/ketoan/so-quy.txt; chmod 644 /srv/samba/*/*; sed -i '/^\[ketoan\]/,$d; /^\[bieumau\]/,$d' /etc/samba/smb.conf; smbpasswd -x lan >/dev/null 2>&1; smbpasswd -x minh >/dev/null 2>&1; true
+=kiem Chỉ nhóm ketoan ghi được
+systemctl is-active -q smbd || loi "Dịch vụ smbd chưa chạy."; echo thu > /tmp/kt.txt; s() { smbclient //localhost/ketoan -U "$1%Lab-2091" -c "$2" 2>&1; }; o="$(s lan 'put /tmp/kt.txt kt.txt')"; [[ -f /srv/samba/ketoan/kt.txt ]] || loi "lan chưa ghi được: $(tail -1 <<< "$o")"; g=$(stat -c %G /srv/samba/ketoan/kt.txt); rm -f /srv/samba/ketoan/kt.txt; [[ $g == ketoan ]] || loi "File mới thuộc nhóm $g, cần nhóm ketoan."; ! s minh 'ls' | grep -q so-quy || loi "minh vẫn xem được thư mục ketoan."
+=kiem Khách chỉ đọc được thư mục biểu mẫu
+s() { smbclient -N //localhost/bieumau -c "$1" 2>&1; }; s ls | grep -q nghi-phep || loi "Khách chưa xem được bieumau."; echo x > /tmp/kt.txt; s 'put /tmp/kt.txt kt.txt' >/dev/null; [[ ! -e /srv/samba/bieumau/kt.txt ]] || loi "Khách ghi được vào bieumau."; ! smbclient -N //localhost/ketoan -c ls 2>&1 | grep -q so-quy || loi "Khách xem được cả thư mục ketoan."
+=kiem testparm không báo lỗi, quyền trên ổ hợp lý
+testparm -s >/dev/null 2>/tmp/tp || loi "testparm báo lỗi: $(tail -1 /tmp/tp)"; ! grep -qi 'unknown parameter\|ignoring' /tmp/tp || loi "$(grep -i 'unknown\|ignoring' /tmp/tp | head -1)"; testparm -s 2>/dev/null | grep -q '^\[ketoan\]' || loi "Chưa khai báo thư mục ketoan."; [[ $(stat -c %a /srv/samba/ketoan) == *0 ]] || loi "Người ngoài nhóm vẫn đọc được /srv/samba/ketoan trên máy."
+=giai
+sudo tee -a /etc/samba/smb.conf > /dev/null <<'X'
+[ketoan]
+   path = /srv/samba/ketoan
+   valid users = @ketoan
+   read only = no
+   create mask = 0660
+   directory mask = 2770
+[bieumau]
+   path = /srv/samba/bieumau
+   guest ok = yes
+   read only = yes
+X
+testparm -s > /dev/null
+sudo chgrp ketoan /srv/samba/ketoan
+sudo chmod 2770 /srv/samba/ketoan
+printf 'Lab-2091\nLab-2091\n' | sudo smbpasswd -s -a lan
+printf 'Lab-2091\nLab-2091\n' | sudo smbpasswd -s -a minh
+sudo systemctl enable --now smbd
+sleep 3
+smbclient -N -L //localhost
+smbclient //localhost/ketoan -U lan%Lab-2091 -c ls
+=== 209.2
+~ Hai máy tính toán cần dùng chung thư mục home để người dùng ngồi máy nào cũng thấy dữ liệu của mình. Bạn chia sẻ qua NFS, chỉ cho đúng hai máy đó và hạn chế quyền root của chúng.
+? may01 là máy chủ, địa chỉ `10.95.0.1`. Thư mục cần chia sẻ: `/srv/nha`.
+? Hai máy khách được phép: `may02` là `10.95.0.12`, `may03` là `10.95.0.13`. Máy `10.95.0.99` không được phép.
+? Vào máy khách bằng `sudo ip netns exec may02 bash`, xong thì gõ `exit`.
+# Viết /etc/exports
+Mỗi dòng gồm thư mục, rồi từng máy kèm tùy chọn trong ngoặc. `rw` cho ghi, `sync` trả lời sau khi đã ghi xuống ổ, `root_squash` biến root của máy khách thành `nobody`.
+$ sudo nano /etc/exports
+# Chạy và nạp lại
+`exportfs -ra` nạp lại sau khi sửa. `-v` xem danh sách đang chia sẻ cùng tùy chọn.
+$ sudo systemctl enable --now nfs-server
+$ sudo exportfs -ra
+$ sudo exportfs -v
+# Gắn từ máy khách
+Trên máy khách thật, thêm vào fstab với kiểu `nfs` và tùy chọn `_netdev`. Trong lab, vào may02 rồi gắn thử. Chỗ gắn mất khi bạn thoát khỏi shell đó.
+$ showmount -e 10.95.0.1
+$ mount -t nfs4 10.95.0.1:/srv/nha /mnt
+# Thử quyền root
+Trong may02, tạo file bằng root rồi xem chủ sở hữu. `nfsstat` cho biết số yêu cầu đã phục vụ.
+$ touch /mnt/thu
+$ nfsstat -s
+> /srv/nha 10.95.0.12(rw,sync,no_subtree_check) 10.95.0.13(rw,sync,no_subtree_check)
+> root_squash là mặc định nên không cần ghi ra.
+! Dấu cách thừa giữa địa chỉ và dấu ngoặc, như `10.95.0.12 (rw)`, mở quyền ghi cho cả thế giới.
+! NFS nhận diện người dùng bằng số UID. Hai máy phải dùng cùng UID cho cùng một người.
+=chuan-bi
+ip link add lan0 type bridge; ip addr add 10.95.0.1/24 dev lan0; ip link set lan0 up; for x in 'may02 12' 'may03 13' 'mayla 99'; do set -- $x; ip netns add $1; ip -n $1 link set lo up; ip link add v-$1 type veth peer name eth0 netns $1; ip link set v-$1 master lan0 up; ip -n $1 addr add 10.95.0.$2/24 dev eth0; ip -n $1 link set eth0 up; done; mkdir -p /srv/nha/hocvien; echo 'chao' > /srv/nha/hocvien/ghi-chu.txt; chown -R hocvien: /srv/nha/hocvien; chmod 1777 /srv/nha; sed -i '/^\//d' /etc/exports; systemctl stop nfs-server 2>/dev/null; modprobe nfsd; true
+=kiem Hai máy khách gắn được và đọc ghi được
+systemctl is-active -q nfs-server || loi "Dịch vụ nfs-server chưa chạy."; for n in may02 may03; do o="$(timeout 40 ip netns exec $n bash -c "mount -t nfs4 -o soft,timeo=50,retrans=1 10.95.0.1:/srv/nha /mnt && cat /mnt/hocvien/ghi-chu.txt && setpriv --reuid hocvien --regid hocvien --clear-groups touch /mnt/hocvien/tu-$n; umount /mnt" 2>&1)"; [[ $o == *chao* ]] || loi "$n chưa gắn được: $(tail -1 <<< "$o")"; [[ -e /srv/nha/hocvien/tu-$n ]] || loi "$n gắn được nhưng chưa ghi được."; done
+=kiem root của máy khách bị hạn chế
+rm -f /srv/nha/kt-root; timeout 40 ip netns exec may02 bash -c "mount -t nfs4 -o soft,timeo=50,retrans=1 10.95.0.1:/srv/nha /mnt && touch /mnt/kt-root; umount /mnt" 2>/dev/null; u=$(stat -c %U /srv/nha/kt-root 2>/dev/null); rm -f /srv/nha/kt-root; [[ $u == nobody ]] || loi "File do root của may02 tạo thuộc về ${u:-không ai, chưa tạo được}, cần là nobody."
+=kiem Máy lạ bị từ chối
+exportfs | grep -q /srv/nha || loi "Chưa chia sẻ /srv/nha."; timeout 40 ip netns exec mayla bash -c "mount -t nfs4 -o soft,timeo=50,retrans=1 10.95.0.1:/srv/nha /mnt && ls /mnt/hocvien" >/dev/null 2>&1 && loi "Máy 10.95.0.99 vẫn gắn được."; true
+=giai
+echo '/srv/nha 10.95.0.12(rw,sync,no_subtree_check) 10.95.0.13(rw,sync,no_subtree_check)' | sudo tee -a /etc/exports
+sudo systemctl enable --now nfs-server
+sudo exportfs -ra
+sudo exportfs -v
+showmount -e 10.95.0.1
+sudo ip netns exec may02 bash -c 'mount -t nfs4 10.95.0.1:/srv/nha /mnt && ls -l /mnt && df -h /mnt'

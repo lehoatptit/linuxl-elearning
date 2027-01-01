@@ -16,8 +16,9 @@ Nội dung 95 bài nằm trong `src/data/lo-trinh.json`.
 
 ## Hiện trạng
 
-- Lab "Website báo lỗi 403" dùng terminal mô phỏng chạy trong trình duyệt. Chưa có sandbox thật trên server.
-- Các bài khác mới có đề cương, đề lab và tiêu chí chấm.
+- Cả 95 bài đều có lab: 90 lab làm trên máy Linux thật và tự động chấm, 5 bài làm bằng câu hỏi tình huống.
+- Máy lab là Debian 12, chạy ngay trong trình duyệt người học bằng [v86](https://github.com/copy/v86). Server chỉ phục vụ file tĩnh, không chạy lệnh nào của người học.
+- Máy lab không có Internet. Đóng trang là mất mọi thay đổi trong máy.
 - Học không cần tài khoản, tiến độ lưu trong trình duyệt. Khi đăng nhập, tiến độ được lưu trong PostgreSQL và dùng được trên mọi máy.
 - Website chưa gửi được email, nên chưa xác minh email và chưa có nút "Quên mật khẩu". Người quản trị đặt mật khẩu tạm bằng `hoclinux reset-password`.
 
@@ -30,7 +31,7 @@ Nội dung 95 bài nằm trong `src/data/lo-trinh.json`.
 ```bash
 sudo apt update && sudo apt install -y git
 sudo mkdir -p /app/linux-elearning
-sudo git clone https://github.com/lehoatptit/linuxl-elearning.git /app/linux-elearning/source
+sudo git clone --single-branch https://github.com/lehoatptit/linuxl-elearning.git /app/linux-elearning/source
 sudo DOMAIN=linux.tramsacgan.com EMAIL=email-cua-ban@example.com bash /app/linux-elearning/source/deploy/install.sh
 ```
 
@@ -50,6 +51,7 @@ Nếu tường lửa UFW đang bật, script mở cổng 80 và 443. Nếu cổn
 ├── logs/       access.log, error.log, api.log, deploy.log
 ├── config/     nginx.conf, và app.env chứa mật khẩu database, khóa Google
 ├── backup/     bản sao lưu database
+├── may-ao/    máy lab, khoảng 390 MB, trình duyệt người học tải từ đây
 ├── node/       Node.js dùng riêng cho việc build
 ├── acme/       file xác thực khi gia hạn HTTPS
 └── cache/      bộ nhớ đệm của npm

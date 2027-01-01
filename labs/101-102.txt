@@ -1,0 +1,385 @@
+=== 101.1
+~ Sau khi một đồng nghiệp "dọn dẹp" cấu hình, máy may01 mất card mạng. Lệnh `ip link` chỉ còn thấy lo. Bạn cần tìm ra card đang gắn trong máy, driver của nó, và làm cho driver tự nạp trở lại sau mỗi lần khởi động.
+? Card mạng vẫn nằm trong máy, phần cứng không hỏng.
+? Các file chặn module nằm trong `/etc/modprobe.d`. Module tự nạp được khai báo trong `/etc/modules-load.d`.
+# Liệt kê phần cứng
+`lspci` liệt kê thiết bị PCI. `-nn` hiện thêm mã nhà sản xuất và mã thiết bị trong ngoặc vuông, `-k` hiện driver đang dùng và driver phù hợp.
+$ lspci
+$ lspci -nnk
+# Tìm module phù hợp
+Nếu không có dòng "Kernel driver in use" thì thiết bị chưa có driver. Dòng "Kernel modules" cho biết nên dùng module nào. Ghi tên module đó vào `~/module.txt`.
+$ lsmod | head
+$ sudo modinfo ten-module | head
+# Tìm lý do module không được nạp
+Từ khóa `blacklist` ngăn kernel tự nạp module khi thấy thiết bị. Tìm trong toàn bộ thư mục cấu hình.
+$ grep -r blacklist /etc/modprobe.d
+# Nạp module rồi cho tự nạp
+`modprobe` nạp module cùng các module nó cần. Sau đó bỏ dòng chặn, và ghi tên module vào một file `.conf` trong `/etc/modules-load.d`.
+$ sudo modprobe ten-module
+$ ip link
+> Dòng cần đọc là "Ethernet controller" trong kết quả của lspci -k.
+> Module tên ne2k-pci. Trong lsmod nó hiện là ne2k_pci, hai cách viết này như nhau.
+! `insmod` cần đường dẫn đầy đủ và không tự nạp module phụ thuộc. Hãy dùng `modprobe`.
+! Chỉ chạy `modprobe` thì card hoạt động ngay, nhưng mất lại sau khi khởi động.
+=chuan-bi
+modprobe -r ne2k-pci; printf '# don dep ngay 28/12\nblacklist pcspkr\nblacklist ne2k-pci\n' > /etc/modprobe.d/don-dep.conf; rm -f /etc/modules-load.d/*.conf
+=kiem Xác định đúng thiết bị và module
+f=$U/module.txt; [[ -f $f ]] || loi "Chưa có ~/module.txt."
+grep -Eqx ' *ne2k[-_]pci *' $f || loi "Tên module trong file chưa đúng."
+=kiem Module đã được nạp
+lsmod | grep -q '^ne2k_pci' || loi "ne2k_pci chưa có trong lsmod."
+=kiem Module tự nạp sau khi khởi động lại
+! grep -Erq '^ *(blacklist|install) +ne2k[-_]pci' /etc/modprobe.d || loi "Module vẫn bị chặn trong /etc/modprobe.d."
+grep -Ehrqx ' *ne2k[-_]pci *' /etc/modules-load.d /etc/modules || loi "Chưa khai báo module trong /etc/modules-load.d."
+=giai
+lspci -nnk | grep -A3 Ethernet
+echo ne2k-pci > ~/module.txt
+grep -r ne2k /etc/modprobe.d
+sudo sed -i '/^blacklist ne2k-pci$/d' /etc/modprobe.d/don-dep.conf
+echo ne2k-pci | sudo tee /etc/modules-load.d/mang.conf
+sudo modprobe ne2k-pci
+ip link
+=== 101.2
+~ Sau đợt cài phần mềm tuần trước, máy khởi động lâu hơn hẳn. Bạn cần chỉ ra dịch vụ gây chậm, tắt nó đi và gửi lại danh sách lỗi của lần khởi động này cho nhóm phát triển.
+? Máy đã khởi động xong. Mọi thông tin cần thiết nằm trong systemd và journal.
+? Kết quả ghi vào `~/dich-vu-cham.txt` và `~/loi-khoi-dong.txt`.
+# Các chặng khởi động
+Thứ tự là: BIOS hoặc UEFI, bootloader GRUB, kernel cùng initramfs, rồi systemd. `systemd-analyze` cho biết mỗi chặng mất bao lâu. `/proc/cmdline` là tham số kernel của lần khởi động này.
+$ systemd-analyze
+$ cat /proc/cmdline
+# Xem dịch vụ nào lâu nhất
+`blame` xếp các dịch vụ theo thời gian khởi động, lâu nhất nằm trên cùng. Ghi tên đầy đủ của dịch vụ gây chậm, gồm cả đuôi `.service`, vào `~/dich-vu-cham.txt`.
+$ systemd-analyze blame | head
+# Xem dịch vụ đó làm gì trước khi tắt
+`systemctl cat` in ra file cấu hình. Nếu đúng là không cần thiết, `disable` để nó không chạy ở lần sau.
+$ systemctl cat ten.service
+$ sudo systemctl disable ten.service
+# Đọc log của lần khởi động này
+`-b` là lần khởi động hiện tại, `-p err` lấy từ mức lỗi trở lên, `-k` chỉ lấy thông báo của kernel, giống `dmesg`.
+$ journalctl -b -p err --no-pager
+$ sudo dmesg | tail
+> Dịch vụ cần tìm có tên bắt đầu bằng kiem-tra.
+> Ghép journalctl với dấu > để lưu. Nhớ thêm --no-pager.
+! `systemctl stop` chỉ dừng lần này. Muốn không chạy ở lần khởi động sau thì phải `disable`.
+! Dịch vụ đứng đầu `blame` không phải lúc nào cũng làm chậm máy, vì nhiều dịch vụ chạy song song. Dùng `systemd-analyze critical-chain` để xem chuỗi phải chờ nhau.
+=chuan-bi
+cat > /etc/systemd/system/kiem-tra-ban-quyen.service <<X
+[Unit]
+Description=Kiem tra ban quyen phan mem cu
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sleep 9
+[Install]
+WantedBy=multi-user.target
+X
+systemctl daemon-reload; systemctl enable -q kiem-tra-ban-quyen; systemctl start kiem-tra-ban-quyen
+logger -p daemon.err -t kho-du-lieu "Khong mo duoc /etc/kho-du-lieu/khoa.pem"; logger -p daemon.err -t may-chu-in "Cong 9100 khong phan hoi"
+=kiem Tìm ra dịch vụ gây chậm
+grep -qx 'kiem-tra-ban-quyen.service' $U/dich-vu-cham.txt 2>/dev/null || loi "~/dich-vu-cham.txt chưa có đúng tên dịch vụ, gồm cả đuôi .service."
+=kiem Dịch vụ đó không chạy ở lần khởi động sau
+[[ $(systemctl is-enabled kiem-tra-ban-quyen 2>/dev/null) != enabled ]] || loi "kiem-tra-ban-quyen.service vẫn đang bật."
+=kiem Lưu được lỗi từ log khởi động
+f=$U/loi-khoi-dong.txt; [[ -f $f ]] || loi "Chưa có ~/loi-khoi-dong.txt."
+grep -q khoa.pem $f && grep -q 'Cong 9100' $f || loi "File chưa có đủ các lỗi của lần khởi động này."
+=giai
+systemd-analyze
+systemd-analyze blame | head -n 3
+echo kiem-tra-ban-quyen.service > ~/dich-vu-cham.txt
+systemctl cat kiem-tra-ban-quyen.service
+sudo systemctl disable kiem-tra-ban-quyen.service
+journalctl -b -p err --no-pager > ~/loi-khoi-dong.txt
+cat ~/loi-khoi-dong.txt
+=== 101.3
+~ Máy chủ web này được cài theo mẫu máy bàn nên mặc định mở chế độ đồ họa, tốn bộ nhớ mà không ai dùng. Ngoài ra, người trước đã hẹn tắt máy vào 02:00. Giờ đó trùng lúc sao lưu, bạn cần dời sang 23:30 và báo cho mọi người.
+? Target mặc định hiện là `graphical.target`.
+? Lịch tắt máy đang hẹn nằm ở `/run/systemd/shutdown/scheduled`.
+# Xem và đổi target mặc định
+Target là một nhóm dịch vụ, thay cho runlevel ngày trước. `multi-user.target` tương ứng runlevel 3, `graphical.target` tương ứng runlevel 5.
+$ systemctl get-default
+$ sudo systemctl set-default ten.target
+# Chuyển ngay không cần khởi động lại
+`isolate` chuyển sang một target và dừng những gì không thuộc nó. `rescue.target` là chế độ cứu hộ. Trong bài này không cần isolate.
+$ systemctl list-units --type=target
+# Hủy lịch tắt máy cũ
+`shutdown --show` hiện lịch đang có, `shutdown -c` hủy nó.
+$ sudo shutdown --show
+$ sudo shutdown -c
+# Hẹn lại và kèm lời nhắn
+Giờ viết dạng `hh:mm`, hoặc `+m` là sau m phút. Lời nhắn được gửi tới mọi người đang đăng nhập. Muốn nhắn mà không hẹn tắt thì dùng `wall`.
+$ sudo shutdown -h 22:00 "Lời nhắn"
+> Lệnh cuối cần có đủ ba phần: -h, 23:30 và lời nhắn trong dấu nháy.
+> Nếu chưa chắc, chạy lại shutdown --show để xem giờ đang hẹn.
+! `shutdown -h now` trên máy chủ từ xa tắt máy ngay, không hỏi lại. Kiểm tra tên máy trước khi bấm Enter.
+! `shutdown -r` là khởi động lại, `-h` là tắt hẳn.
+=chuan-bi
+systemctl set-default graphical.target >/dev/null 2>&1; systemctl start systemd-logind; shutdown -h 02:00 "Tat may" 2>/dev/null; cho '[[ -f /run/systemd/shutdown/scheduled ]]'
+=kiem Target mặc định là multi-user
+[[ $(systemctl get-default) == multi-user.target ]] || loi "Target mặc định đang là $(systemctl get-default)."
+=kiem Lịch tắt máy lúc 02:00 đã được hủy
+f=/run/systemd/shutdown/scheduled; [[ ! -f $f ]] || [[ $(date -d @$(( $(sed -n 's/^USEC=//p' $f) / 1000000 )) +%H:%M) != 02:00 ]] || loi "Máy vẫn hẹn tắt lúc 02:00."
+=kiem Lịch mới lúc 23:30 có thông báo
+f=/run/systemd/shutdown/scheduled; [[ -f $f ]] || loi "Chưa có lịch tắt máy nào."
+g=$(date -d @$(( $(sed -n 's/^USEC=//p' $f) / 1000000 )) +%H:%M); [[ $g == 23:30 ]] || loi "Lịch hiện tại là $g."
+grep -q '^MODE=poweroff' $f || loi "Lịch này không phải tắt máy."; grep -q '^WALL_MESSAGE=..' $f || loi "Lịch chưa kèm lời nhắn."
+=giai
+systemctl get-default
+sudo systemctl set-default multi-user.target
+sudo shutdown --show
+sudo shutdown -c
+sudo shutdown -h 23:30 "Máy chủ tắt lúc 23:30 để bảo trì, hãy lưu công việc."
+sudo shutdown --show
+=== 102.1
+~ Bạn chuẩn bị ổ đĩa cho một máy chủ web mới dùng UEFI. Máy cũ từng ngừng hoạt động vì log trong /var làm đầy ổ gốc. Lần này /var phải nằm riêng, và máy cần có swap.
+? Ổ trống để làm bài có dung lượng 20 GB, tên thường là `/dev/sdb`. Kiểm tra lại bằng `lsblk`.
+? Đừng đụng tới `/dev/sda`, đó là ổ hệ thống đang chạy.
+? Bố cục cần có: EFI 512 MB, swap 2 GB, `/var` 8 GB, phần còn lại cho `/`.
+# Xác định đúng ổ
+Ổ trống không có phân vùng con và không có điểm gắn.
+$ lsblk
+# Vì sao tách ra
+Máy UEFI cần một phân vùng EFI dạng VFAT để chứa bootloader. Tách `/var` thì log đầy cũng không làm đứng hệ thống. Swap giúp máy chịu được lúc thiếu bộ nhớ, máy chủ nhỏ thường để từ 1 tới 2 lần RAM.
+# Tạo bảng GPT và các phân vùng
+`gdisk` hỏi từng bước: `o` tạo bảng GPT mới, `n` thêm phân vùng, `p` xem, `w` ghi lại. Mã loại: `ef00` là EFI, `8200` là swap, `8300` là Linux. Ở ô "Last sector", gõ `+512M` để chọn dung lượng.
+$ sudo gdisk /dev/sdb
+# Đặt tên rồi kiểm tra
+Trong `gdisk`, lệnh `c` đặt tên phân vùng. Hãy đặt tên là `EFI`, `swap`, `var` và `goc` để người sau hiểu ngay.
+$ lsblk -o NAME,SIZE,PARTTYPENAME,PARTLABEL /dev/sdb
+> sgdisk làm cùng việc trong một dòng, ví dụ: sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI /dev/sdb
+> Với phân vùng cuối, bấm Enter ở ô Last sector để dùng hết phần còn lại.
+! Ghi nhầm ổ là mất dữ liệu. Luôn chạy `lsblk` ngay trước khi chạy `gdisk`.
+! Thoát `gdisk` bằng `q` thì mọi thay đổi bị bỏ. Phải dùng `w`.
+=chuan-bi
+/opt/hoclinux/o-dia.sh web 20480
+=kiem Có phân vùng EFI khoảng 512 MB
+udevadm settle; d=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="web"{print $1}'); s=$(lsblk -bnro SIZE,PARTTYPE $d | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print int($1/1048576)}')
+[[ -n $s ]] || loi "Trên $d chưa có phân vùng loại EFI (ef00)."; (( s >= 500 && s <= 1100 )) || loi "Phân vùng EFI có $s MB."
+=kiem /var được tách riêng, khoảng 8 GB
+udevadm settle; d=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="web"{print $1}'); s=$(lsblk -bnro SIZE,PARTLABEL $d | awk '$2=="var"{print int($1/1048576)}')
+[[ -n $s ]] || loi "Chưa có phân vùng tên var."; (( s >= 7800 && s <= 8400 )) || loi "Phân vùng var có $s MB."
+=kiem Có swap 2 GB và phần còn lại cho /
+udevadm settle; d=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="web"{print $1}'); s=$(lsblk -bnro SIZE,PARTTYPE $d | awk '$2=="0657fd6d-a4ab-43c4-84e5-0933c84b4f4f"{print int($1/1048576)}')
+[[ -n $s ]] || loi "Chưa có phân vùng loại swap (8200)."; (( s >= 1900 && s <= 2200 )) || loi "Swap có $s MB."
+g=$(lsblk -bnro SIZE,PARTLABEL $d | awk '$2=="goc"{print int($1/1048576)}'); (( ${g:-0} >= 9000 )) || loi "Phân vùng goc có ${g:-0} MB, cần dùng hết phần còn lại."
+=giai
+lsblk
+o=/dev/$(lsblk -dno NAME,SIZE | awk '$2=="20G"{print $1}')
+sudo sgdisk -o "$o"
+sudo sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI "$o"
+sudo sgdisk -n 2:0:+2G -t 2:8200 -c 2:swap "$o"
+sudo sgdisk -n 3:0:+8G -t 3:8300 -c 3:var "$o"
+sudo sgdisk -n 4:0:0 -t 4:8300 -c 4:goc "$o"
+lsblk -o NAME,SIZE,PARTTYPENAME,PARTLABEL "$o"
+=== 102.2
+~ Kỹ thuật viên trực đêm than rằng menu GRUB hiện 5 giây, quá lâu mỗi lần khởi động. Đồng thời nhóm vận hành muốn thấy đầy đủ thông báo khởi động để tìm lỗi. Bạn cần sửa GRUB theo đúng quy trình và giữ đường lùi.
+? File để sửa là `/etc/default/grub`. File `/boot/grub/grub.cfg` được sinh ra tự động, không sửa tay.
+? Máy này khởi động kiểu BIOS từ ổ `/dev/sda`.
+? Lệnh tạo lại cấu hình chạy khoảng một phút trong lab này.
+# Sao lưu
+Hỏng GRUB là máy không khởi động được, nên giữ lại một bản của cả hai file.
+$ sudo cp /etc/default/grub /etc/default/grub.bak
+$ sudo cp /boot/grub/grub.cfg /boot/grub/grub.cfg.bak
+# Sửa các biến
+`GRUB_TIMEOUT` là số giây chờ. `GRUB_CMDLINE_LINUX_DEFAULT` là tham số gửi cho kernel, chữ `quiet` làm ẩn thông báo. Hãy để thời gian chờ 3 giây và bỏ `quiet`.
+$ sudo nano /etc/default/grub
+# Tạo lại grub.cfg
+Trên Debian, `update-grub` chỉ là lệnh gọi tắt của `grub-mkconfig -o /boot/grub/grub.cfg`.
+$ sudo update-grub
+# Kiểm tra trước khi khởi động lại
+`grub-script-check` tìm lỗi cú pháp. Xem lại dòng timeout và dòng kernel trong file mới.
+$ sudo grub-script-check /boot/grub/grub.cfg && echo tot
+$ sudo grep -n 'set timeout=' /boot/grub/grub.cfg
+> Để GRUB_CMDLINE_LINUX_DEFAULT="" là bỏ quiet.
+> Sửa /etc/default/grub mà chưa chạy update-grub thì chưa có gì thay đổi.
+! Sửa thẳng `grub.cfg` thì thay đổi mất ở lần cập nhật kernel kế tiếp.
+! `grub-install /dev/sda1` là sai. GRUB kiểu BIOS cài vào cả ổ `/dev/sda`, không cài vào phân vùng.
+=chuan-bi
+sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/; s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet"/' /etc/default/grub; rm -f /etc/default/grub.bak
+=kiem Menu chờ 3 giây
+grep -Eq '^GRUB_TIMEOUT=3$' /etc/default/grub || loi "/etc/default/grub đang có $(grep ^GRUB_TIMEOUT= /etc/default/grub)."
+=kiem Cấu hình đã được tạo lại
+grep -q 'set timeout=3' /boot/grub/grub.cfg || loi "grub.cfg chưa có thời gian chờ mới. Hãy chạy update-grub."
+! grep -E '^\s*linux\s' /boot/grub/grub.cfg | grep -v recovery | grep -qw quiet || loi "Dòng kernel vẫn còn quiet."
+=kiem Cấu hình hợp lệ và có bản sao lưu
+grub-script-check /boot/grub/grub.cfg || loi "grub.cfg có lỗi cú pháp."; grep -q '^GRUB_TIMEOUT=5' /etc/default/grub.bak 2>/dev/null || loi "Chưa có /etc/default/grub.bak giữ cấu hình cũ."
+=giai
+sudo cp /etc/default/grub /etc/default/grub.bak
+sudo cp /boot/grub/grub.cfg /boot/grub/grub.cfg.bak
+sudo sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/; s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=""/' /etc/default/grub
+sudo update-grub
+sudo grub-script-check /boot/grub/grub.cfg && echo "Cú pháp tốt"
+sudo grep -n 'set timeout=' /boot/grub/grub.cfg
+=== 102.3
+~ Ứng dụng tính lương vừa được chép từ máy cũ sang. Chạy lên thì báo "error while loading shared libraries". Nhà cung cấp nói thư viện có sẵn trong gói, chỉ là hệ thống chưa biết tìm ở đâu.
+? Ứng dụng nằm ở `/opt/tinh-luong/bin/tinh-luong`.
+? Thư viện đi kèm nằm đâu đó trong `/opt/tinh-luong`.
+# Đọc lỗi
+Chương trình liên kết động cần các file `.so` lúc chạy. Chương trình liên kết tĩnh thì đã chứa sẵn mọi thứ.
+$ /opt/tinh-luong/bin/tinh-luong
+# Xem chương trình cần thư viện nào
+`ldd` liệt kê từng thư viện và nơi tìm thấy. Dòng có chữ "not found" là thư viện bị thiếu. Ghi tên thư viện đó vào `~/thieu.txt`.
+$ ldd /bin/ls
+# Chỉ đường cho hệ thống
+Hệ thống tìm trong `/lib`, `/usr/lib` và các thư mục khai báo trong `/etc/ld.so.conf.d/*.conf`. Mỗi dòng là một thư mục.
+$ find /opt/tinh-luong -name '*.so*'
+$ cat /etc/ld.so.conf.d/*.conf
+# Cập nhật bộ nhớ đệm
+Sau khi thêm đường dẫn phải chạy `ldconfig`. `ldconfig -p` in ra danh sách đang có.
+$ sudo ldconfig
+$ sudo ldconfig -p | grep ten-thu-vien
+> Tạo file /etc/ld.so.conf.d/tinh-luong.conf, bên trong ghi đường dẫn thư mục chứa file .so.
+> Ghi bằng quyền root: echo /duong/dan | sudo tee /etc/ld.so.conf.d/tinh-luong.conf
+! Biến `LD_LIBRARY_PATH` chỉ có tác dụng trong phiên hiện tại, hợp để thử nhanh chứ không phải để dùng lâu dài.
+! Trong file `.conf` ghi thư mục, không ghi đường dẫn tới file `.so`.
+=chuan-bi
+mkdir -p /opt/tinh-luong/{bin,thu-vien/v2}; cd /tmp; echo 'int thue(int x){return x/10;}' > t.c; printf '#include <stdio.h>\nint thue(int);\nint main(){printf("Luong thuc nhan: %%d\\n",20000000-thue(20000000));return 0;}\n' > m.c
+gcc -shared -fPIC -Wl,-soname,libthue.so.2 -o /opt/tinh-luong/thu-vien/v2/libthue.so.2 t.c && gcc -o /opt/tinh-luong/bin/tinh-luong m.c /opt/tinh-luong/thu-vien/v2/libthue.so.2; rm -f t.c m.c; rm -f /etc/ld.so.conf.d/tinh*; ldconfig
+=kiem Tìm đúng thư viện bị thiếu
+grep -q 'libthue\.so\.2' $U/thieu.txt 2>/dev/null || loi "~/thieu.txt chưa có đúng tên thư viện bị thiếu."
+=kiem Thêm đường dẫn vào ld.so.conf.d
+grep -Ehrqx ' */opt/tinh-luong/thu-vien/v2/? *' /etc/ld.so.conf.d || loi "Chưa có file nào trong /etc/ld.so.conf.d khai báo thư mục chứa libthue.so.2."
+=kiem Ứng dụng chạy được
+o="$(env -u LD_LIBRARY_PATH /opt/tinh-luong/bin/tinh-luong 2>&1)" || loi "$o"
+=giai
+ldd /opt/tinh-luong/bin/tinh-luong | grep 'not found'
+echo libthue.so.2 > ~/thieu.txt
+find /opt/tinh-luong -name '*.so*'
+echo /opt/tinh-luong/thu-vien/v2 | sudo tee /etc/ld.so.conf.d/tinh-luong.conf
+sudo ldconfig
+/opt/tinh-luong/bin/tinh-luong
+=== 102.4
+~ Máy bị mất điện giữa lúc đang cài phần mềm. Từ đó mọi lệnh apt đều báo lỗi về một gói chưa cấu hình xong. Bạn cần sửa lại, rồi cài công cụ tree cho đồng nghiệp từ kho nội bộ.
+? Máy không có Internet. Kho phần mềm nội bộ nằm trong `/srv/kho/deb` và đã được khai báo sẵn.
+? Gói bị dở tên là `cong-cu-noi-bo`.
+# Xem tình trạng gói
+Hai ký tự đầu của mỗi dòng trong `dpkg -l` là trạng thái. `ii` là tốt, `iF` hoặc `iU` là dở dang. `dpkg --audit` chỉ liệt kê gói có vấn đề.
+$ dpkg -l | head
+$ sudo dpkg --audit
+# Hoàn tất việc cấu hình
+`dpkg --configure -a` chạy tiếp bước cấu hình của mọi gói đang dở. Nếu vẫn lỗi, đọc kỹ thông báo: nó cho biết script nào hỏng và vì sao.
+$ sudo dpkg --configure -a
+# Cài từ kho
+`apt-get update` tải danh sách gói, `apt-cache` tra cứu, `apt-get install` cài kèm các gói phụ thuộc. Khai báo kho nằm trong `/etc/apt/sources.list` và `/etc/apt/sources.list.d`.
+$ cat /etc/apt/sources.list
+$ apt-cache show tree
+# Tra gói chứa một file
+`dpkg -S` cho biết file thuộc gói nào, `dpkg -L` liệt kê file của một gói. Ghi tên gói sở hữu `/bin/ls` vào `~/goi.txt`.
+$ dpkg -S /usr/bin/passwd
+> Thông báo lỗi nói thiếu thư mục /etc/cong-cu. Tạo thư mục đó rồi chạy lại dpkg --configure -a.
+> Kết quả dpkg -S có dạng tên-gói: đường-dẫn. Chỉ ghi phần tên gói.
+! Xóa file khóa `/var/lib/dpkg/lock` để apt chạy được có thể làm hỏng cơ sở dữ liệu gói.
+! `apt-get remove` giữ lại file cấu hình. Muốn xóa cả cấu hình thì dùng `purge`.
+=chuan-bi
+d=$(mktemp -d); mkdir -p $d/DEBIAN $d/usr/local/share/cong-cu; echo 1 > $d/usr/local/share/cong-cu/a
+printf 'Package: cong-cu-noi-bo\nVersion: 1.0\nArchitecture: all\nMaintainer: Noi bo <root@may01>\nDescription: Cong cu noi bo\n' > $d/DEBIAN/control
+printf '#!/bin/sh\nif [ ! -d /etc/cong-cu ]; then echo "cong-cu-noi-bo: thieu thu muc /etc/cong-cu" >&2; exit 1; fi\necho ok > /etc/cong-cu/cau-hinh\n' > $d/DEBIAN/postinst; chmod 755 $d $d/DEBIAN $d/DEBIAN/postinst
+dpkg-deb -Znone -b $d /tmp/c.deb >/dev/null; dpkg -i /tmp/c.deb >/dev/null 2>&1; rm -rf "$d" /tmp/c.deb; true
+=kiem Không còn gói lỗi
+[[ -z $(dpkg --audit) ]] || loi "Vẫn còn gói dở dang: $(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' | grep -v '^.[in]' | grep -v '^rc' | awk '{print $2}' | head -3 | xargs)"
+=kiem Cài được tree từ kho nội bộ
+dpkg -s tree 2>/dev/null | grep -q '^Status: install ok installed' || loi "Gói tree chưa được cài."
+=kiem Chỉ ra gói sở hữu /bin/ls
+grep -Eq '^ *coreutils\b' $U/goi.txt 2>/dev/null || loi "~/goi.txt chưa có đúng tên gói."
+=giai
+sudo dpkg --audit
+sudo dpkg --configure -a
+sudo mkdir -p /etc/cong-cu
+sudo dpkg --configure -a
+sudo apt-get update
+sudo apt-get install -y tree
+dpkg -S /bin/ls
+dpkg -S /bin/ls | cut -d: -f1 > ~/goi.txt
+=== 102.5
+~ Bộ phận an ninh nghi ngờ một file của gói cau-hinh-web đã bị sửa trên máy dùng RPM. Bạn cần tìm đúng file đó, cài lại bản gốc, rồi khai báo thêm kho nội bộ để cập nhật về sau.
+? Máy này là Debian nhưng đã cài sẵn `rpm` và `dnf`, lệnh `yum` là tên khác của `dnf`.
+? Gói RPM và kho nội bộ nằm trong `/srv/kho/rpm`.
+? `dnf` chạy chậm trong lab này, mỗi lệnh có thể mất gần một phút.
+# Truy vấn gói
+`-q` là hỏi: `-qi` xem thông tin, `-ql` xem danh sách file, `-qf` hỏi file thuộc gói nào. Thêm `p` để hỏi một file .rpm chưa cài, ví dụ `-qpl`.
+$ rpm -qi cau-hinh-web
+$ rpm -ql cau-hinh-web
+# So file với bản gốc
+`rpm -V` im lặng khi mọi thứ còn nguyên. Mỗi dòng in ra là một file đã đổi: `S` là khác dung lượng, `5` là khác nội dung, `M` là khác quyền. Ghi đường dẫn file bị đổi nội dung vào `~/file-bi-sua.txt`.
+$ rpm -V cau-hinh-web
+# Khai báo kho
+Mỗi kho là một file `.repo` trong `/etc/yum.repos.d`. Kho trên đĩa dùng địa chỉ dạng `file:///duong/dan`. Đặt mã kho là `noi-bo`.
+$ cat /etc/yum.repos.d/noi-bo.repo
+$ [noi-bo]
+$ name=Kho noi bo
+$ baseurl=file:///srv/kho/rpm
+$ enabled=1
+$ gpgcheck=0
+# Cài lại gói
+`reinstall` chép đè các file của gói bằng bản gốc trong kho. Kiểm tra lại bằng `rpm -V`.
+$ sudo dnf reinstall -y ten-goi
+> File bị sửa có chữ 5 ở cột đầu trong kết quả của rpm -V.
+> Tạo file kho bằng sudo nano /etc/yum.repos.d/noi-bo.repo
+! Để `gpgcheck=0` chỉ chấp nhận được với kho thử nghiệm. Ngoài thực tế phải ký gói và bật kiểm tra.
+! `rpm -i` không tự cài gói phụ thuộc. `dnf`, `yum` và `zypper` thì có.
+=chuan-bi
+mkdir -p /etc/yum.repos.d; rm -f /etc/yum.repos.d/noi-bo.repo; rpm -q cau-hinh-web >/dev/null 2>&1 || rpm --force-debian -i /srv/kho/rpm/cau-hinh-web-1.0-1.noarch.rpm 2>&1 | grep -v Alien; sed -i 's/^allow_admin=.*/allow_admin=0.0.0.0\/0/' /opt/web-rpm/bao-mat.conf; true
+=kiem Tìm đúng file đã bị sửa
+grep -q '/opt/web-rpm/bao-mat.conf' $U/file-bi-sua.txt 2>/dev/null || loi "~/file-bi-sua.txt chưa có đúng đường dẫn."
+=kiem Cài lại gói gốc
+rpm -q cau-hinh-web >/dev/null || loi "Gói cau-hinh-web không còn được cài."
+grep -q '^allow_admin=127.0.0.1$' /opt/web-rpm/bao-mat.conf || loi "File vẫn chưa về nội dung gốc."
+=kiem Thêm được kho nội bộ
+grep -rqs '^\[noi-bo\]' /etc/yum.repos.d || loi "Chưa có kho mã noi-bo trong /etc/yum.repos.d."
+grep -rqs '^baseurl *= *file:///srv/kho/rpm/*$' /etc/yum.repos.d || loi "Dòng baseurl chưa trỏ tới /srv/kho/rpm."
+=giai
+rpm -ql cau-hinh-web
+rpm -V cau-hinh-web
+echo /opt/web-rpm/bao-mat.conf > ~/file-bi-sua.txt
+sudo tee /etc/yum.repos.d/noi-bo.repo <<'X'
+[noi-bo]
+name=Kho noi bo
+baseurl=file:///srv/kho/rpm
+enabled=1
+gpgcheck=0
+X
+sudo dnf reinstall -y cau-hinh-web
+rpm -V cau-hinh-web && echo "Đã về bản gốc"
+=== 102.6
+~ may01 là bản sao của một máy ảo khác. Vì được chép nguyên ổ đĩa nên hai máy trùng machine-id và trùng khóa SSH. Máy chủ DHCP cấp cùng một IP, còn kỹ thuật viên thì nhận cảnh báo lạ khi SSH. Bạn cần làm cho máy này có danh tính riêng.
+? Danh tính của máy gốc được ghi trong `/root/may-goc.txt` để đối chiếu.
+? Tên máy mới phải là `web02`, khai báo qua cloud-init.
+# Máy ảo hay máy thật
+`systemd-detect-virt` cho biết đang chạy trên nền ảo hóa nào. Container dùng chung kernel với máy chủ, còn máy ảo có kernel riêng.
+$ systemd-detect-virt
+# Tạo machine-id mới
+`/etc/machine-id` phải khác nhau trên từng máy. Làm rỗng file rồi tạo lại. Trên Debian, `/var/lib/dbus/machine-id` là liên kết hoặc bản sao của file này.
+$ cat /etc/machine-id
+$ sudo truncate -s 0 /etc/machine-id
+$ sudo systemd-machine-id-setup
+# Tạo khóa SSH máy chủ mới
+Xóa các khóa cũ trong `/etc/ssh` rồi tạo khóa mới. Trên máy thật, `sudo ssh-keygen -A` tạo đủ mọi loại còn thiếu. Trong lab chỉ cần khóa ed25519, vì tạo khóa RSA có thể mất vài phút.
+$ sudo rm /etc/ssh/ssh_host_*
+$ sudo ssh-keygen -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key
+# Đặt tên máy qua cloud-init
+Nhà cung cấp máy ảo đưa cấu hình cho cloud-init qua file `user-data`. Dòng đầu bắt buộc là `#cloud-config`. Viết file `~/user-data` có `hostname: web02`, rồi kiểm tra cú pháp.
+$ cloud-init schema --config-file ~/user-data
+> Nếu systemd-machine-id-setup tạo lại đúng ID cũ, hãy xóa cả /var/lib/dbus/machine-id rồi làm lại.
+> File user-data chỉ cần hai dòng: #cloud-config và hostname: web02
+! Xóa `/etc/machine-id` hoàn toàn có thể làm một số dịch vụ lỗi. Hãy làm rỗng thay vì xóa.
+! Chụp mẫu máy ảo khi chưa xóa khóa SSH thì mọi máy tạo ra từ mẫu đều dùng chung khóa bí mật.
+=chuan-bi
+id=0123456789abcdef0123456789abcdef; echo $id > /etc/machine-id; rm -f /var/lib/dbus/machine-id; cp /etc/machine-id /var/lib/dbus/machine-id
+[[ -f /etc/ssh/ssh_host_ed25519_key.pub ]] || ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key; { echo "machine-id: $id"; for f in /etc/ssh/ssh_host_*.pub; do ssh-keygen -lf $f; done; } > /root/may-goc.txt
+=kiem machine-id khác máy gốc
+i=$(cat /etc/machine-id); [[ $i =~ ^[0-9a-f]{32}$ ]] || loi "/etc/machine-id đang trống hoặc sai dạng."; [[ $i != 0123456789abcdef0123456789abcdef ]] || loi "machine-id vẫn trùng máy gốc."
+=kiem Khóa SSH máy chủ được tạo mới
+k=$(ls /etc/ssh/ssh_host_*.pub 2>/dev/null); [[ -n $k ]] || loi "Không còn khóa máy chủ nào trong /etc/ssh."
+for f in $k; do ! grep -qF "$(ssh-keygen -lf $f | cut -d' ' -f2)" /root/may-goc.txt || loi "$(basename $f) vẫn là khóa của máy gốc."; done; [[ -f /etc/ssh/ssh_host_ed25519_key ]] || loi "Thiếu khóa ed25519."
+=kiem Tên máy khai báo bằng cloud-init
+f=$U/user-data; [[ -f $f ]] || loi "Chưa có ~/user-data."; [[ $(head -1 $f) == '#cloud-config' ]] || loi "Dòng đầu phải là #cloud-config."
+python3 -c "import yaml,sys; d=yaml.safe_load(open('$f')); sys.exit(0 if d.get('hostname')=='web02' else 1)" 2>/dev/null || loi "File chưa khai báo hostname: web02, hoặc sai cú pháp YAML."
+=giai
+systemd-detect-virt
+sudo truncate -s 0 /etc/machine-id
+sudo rm -f /var/lib/dbus/machine-id
+sudo systemd-machine-id-setup
+cat /etc/machine-id
+sudo rm -f /etc/ssh/ssh_host_*
+sudo ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key
+printf '#cloud-config\nhostname: web02\n' > ~/user-data
+cloud-init schema --config-file ~/user-data

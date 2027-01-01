@@ -1,0 +1,301 @@
+=== 103.1
+~ Nhóm phát triển đã cài bản deploy 2.0 vào /opt/deploy, nhưng gõ deploy thì máy vẫn chạy bản 1.0. Ngoài ra bản mới đòi biến APP_ENV mà không bao giờ nhận được, dù bạn đã đặt nó trên dòng lệnh.
+? Bản cũ nằm ở `/usr/local/bin/deploy`, bản mới ở `/opt/deploy/bin/deploy`.
+? Thay đổi chỉ áp dụng cho tài khoản `hocvien`, ghi trong `~/.bashrc`.
+# Xem shell đang gọi bản nào
+`type` cho biết một tên là lệnh có sẵn, bí danh, hàm hay file. `-a` liệt kê mọi bản tìm thấy theo thứ tự ưu tiên.
+$ type -a ls
+$ type -a deploy
+# Đọc PATH
+Shell tìm lệnh trong các thư mục của `PATH`, từ trái sang phải, gặp bản đầu tiên thì dừng. Vì vậy thư mục cần ưu tiên phải đứng trước.
+$ echo "$PATH"
+# Biến shell và biến môi trường
+Gán bình thường chỉ tạo biến trong shell hiện tại. Phải `export` thì chương trình con mới nhận được. `env` in ra các biến môi trường.
+$ MAU=xanh; bash -c 'echo "con thay: $MAU"'
+$ export MAU; bash -c 'echo "con thay: $MAU"'
+# Ghi lại để dùng lâu dài
+Thêm hai dòng `export` vào cuối `~/.bashrc`, rồi nạp lại bằng `source`. Giá trị của APP_ENV cần là `san-xuat`.
+$ nano ~/.bashrc
+$ source ~/.bashrc
+> Dòng cần thêm: export PATH="/opt/deploy/bin:$PATH"
+> Nếu type vẫn chỉ bản cũ, chạy hash -r để shell quên vị trí đã nhớ.
+! Viết `export PATH=/opt/deploy/bin` làm mất mọi thư mục cũ, và `ls` cũng báo không tìm thấy.
+! Trong dấu nháy đơn, `$PATH` không được thay bằng giá trị. Dùng dấu nháy kép.
+=chuan-bi
+mkdir -p /opt/deploy/bin; printf '#!/bin/bash\necho "deploy 1.0"\n' > /usr/local/bin/deploy; printf '#!/bin/bash\necho "deploy 2.0, moi truong: ${APP_ENV:-chua dat}"\n' > /opt/deploy/bin/deploy; chmod 755 /usr/local/bin/deploy /opt/deploy/bin/deploy
+=kiem Shell mới gọi đúng deploy 2.0
+o="$(vo hocvien deploy)"; [[ $o == *'deploy 2.0'* ]] || loi "Mở shell mới rồi gõ deploy, máy trả lời: ${o:-không có gì}."
+=kiem PATH ưu tiên /opt/deploy/bin và giữ thư mục cũ
+p="$(vo hocvien 'echo $PATH')"; [[ :$p: == *:/opt/deploy/bin:* && ${p%%/usr/local/bin*} == *'/opt/deploy/bin'* ]] || loi "PATH của shell mới là $p"; [[ :$p: == *:/usr/bin:* ]] || loi "PATH bị mất /usr/bin."
+=kiem Biến APP_ENV có trong tiến trình con
+[[ $(vo hocvien "env" | sed -n 's/^APP_ENV=//p') == san-xuat ]] || loi "Chương trình con chưa nhận được APP_ENV=san-xuat."
+=giai
+type -a deploy
+cat >> ~/.bashrc <<'X'
+export PATH="/opt/deploy/bin:$PATH"
+export APP_ENV=san-xuat
+X
+source ~/.bashrc
+hash -r
+type -a deploy
+deploy
+=== 103.2
+~ Phòng kinh doanh gửi danh sách khách hàng gộp từ ba chi nhánh. Nhiều email bị trùng vì chỗ viết hoa chỗ viết thường, dòng nào cũng có khoảng trắng thừa. Hệ thống gửi thư chỉ nhận file sạch, mỗi dòng một email.
+? File gốc là `~/khach.csv`, các cột cách nhau bằng dấu `;`. Email ở cột 3, dòng đầu là tiêu đề.
+? Kết quả ghi vào `~/email.txt`: viết thường, không khoảng trắng, không trùng, xếp theo thứ tự ABC.
+# Lấy đúng cột
+`cut -d';' -f3` lấy cột thứ ba. `tail -n +2` bỏ dòng tiêu đề.
+$ head -n 4 ~/khach.csv
+$ tail -n +2 ~/khach.csv | cut -d';' -f3 | head
+# Chuẩn hóa chữ
+`tr` đổi hoặc xóa từng ký tự. `tr 'A-Z' 'a-z'` đổi sang chữ thường, `tr -d ' '` xóa dấu cách.
+$ echo ' An@Vidu.VN ' | tr 'A-Z' 'a-z' | tr -d ' '
+# Thay thế bằng sed
+`sed 's/cũ/mới/'` thay lần xuất hiện đầu tiên trên mỗi dòng, thêm `g` để thay hết. Một số dòng dùng tên miền cũ `cty-cu.test`, hãy đổi thành `cong-ty.test`.
+$ echo 'a@cty-cu.test' | sed 's/cty-cu\.test/cong-ty.test/'
+# Bỏ trùng và tạo mã băm
+`sort -u` vừa sắp xếp vừa bỏ dòng trùng. `sha256sum` tạo mã băm để bên nhận kiểm tra file có nguyên vẹn không. Lưu vào `~/email.txt.sha256`.
+$ sha256sum ten-file > ten-file.sha256
+$ sha256sum -c ten-file.sha256
+> Đổi tên miền trước khi bỏ trùng, vì sau khi đổi sẽ có thêm dòng trùng nhau.
+> Đứng trong thư mục nhà khi chạy sha256sum để file mã băm chỉ ghi tên file, không ghi đường dẫn dài.
+! `uniq` không có `sort` đứng trước chỉ bỏ được các dòng trùng nằm liền nhau.
+! Dấu chấm trong `sed` khớp với mọi ký tự. Viết `\.` khi muốn đúng dấu chấm.
+=chuan-bi
+awk 'BEGIN{srand(5); print "ma;ten;email;chi_nhanh"; split("an binh chi dung giang ha khanh lan minh nam phuong quan son thao vy",t," "); for(i=1;i<=240;i++){k=int(rand()*15)+1; n=int(rand()*4)+1; e=t[k] n; if(rand()<.4) e=toupper(substr(e,1,1)) substr(e,2); d=rand()<.3?"cty-cu.test":"cong-ty.test"; if(rand()<.3) d=toupper(d); s=rand()<.5?" ":""; print i ";" t[k] ";" s e "@" d s ";CN" int(rand()*3)+1}}' > $U/khach.csv; chown hocvien: $U/khach.csv
+=kiem Email viết thường, không khoảng trắng
+f=$U/email.txt; [[ -s $f ]] || loi "Chưa có ~/email.txt."; ! grep -q '[A-Z ]' $f || loi "Còn dòng có chữ hoa hoặc khoảng trắng: $(grep -m1 '[A-Z ]' $f)"; ! grep -qx email $f || loi "Còn dòng tiêu đề."
+=kiem Không còn dòng trùng, đúng tên miền mới
+f=$U/email.txt; [[ -s $f ]] || loi "Chưa có ~/email.txt."; d="$(tail -n +2 $U/khach.csv | cut -d';' -f3 | tr 'A-Z' 'a-z' | tr -d ' ' | sed 's/cty-cu\.test/cong-ty.test/' | LC_ALL=C sort -u)"
+! grep -q cty-cu $f || loi "Còn tên miền cũ cty-cu.test."; [[ "$(LC_ALL=C sort $f)" == "$d" ]] || loi "File có $(wc -l < $f) dòng, cần $(wc -l <<< "$d") dòng."
+=kiem Mã băm khớp với file
+cd $U; [[ -s email.txt.sha256 ]] || loi "Chưa có ~/email.txt.sha256."; sha256sum -c --status email.txt.sha256 2>/dev/null || loi "Mã băm không khớp nội dung hiện tại của email.txt."
+=giai
+cd ~
+tail -n +2 khach.csv | cut -d';' -f3 | tr 'A-Z' 'a-z' | tr -d ' ' | sed 's/cty-cu\.test/cong-ty.test/' | sort -u > email.txt
+wc -l email.txt
+sha256sum email.txt > email.txt.sha256
+sha256sum -c email.txt.sha256
+=== 103.3
+~ Thư mục log của ứng dụng chiếm gần hết ổ đĩa. Quy định là giữ nguyên log trong 7 ngày gần nhất, log cũ hơn phải nén bằng xz rồi xóa bản gốc. Ngoài ra bạn cần một bản sao cả cây cấu hình theo định dạng cpio cho máy cũ.
+? Log nằm trong `/srv/log-app` và các thư mục con, tài khoản của bạn có quyền ghi.
+? Thư mục cấu hình cần sao là `/srv/cau-hinh`, bản sao là `~/cau-hinh.cpio`.
+# Tìm theo tuổi của file
+`-mtime +7` là file sửa lần cuối hơn 7 ngày trước. Luôn in danh sách ra xem trước khi xử lý.
+$ find /srv/log-app -name '*.log' -mtime +7
+# Xử lý từng file tìm được
+`-exec lệnh {} \;` chạy lệnh cho mỗi file, `{}` được thay bằng đường dẫn. Dùng `+` thay cho `\;` để gộp nhiều file vào một lần chạy. `xz` tự xóa bản gốc sau khi nén xong.
+$ find . -name '*.txt' -exec ls -l {} \;
+# Kiểm tra file nén
+`xz -t` kiểm tra, `xz -l` xem tỷ lệ nén, `xzcat` đọc mà không cần giải nén. `gzip` và `bzip2` dùng tương tự, chỉ khác mức nén và tốc độ.
+$ xz -t ten-file.xz && echo tot
+# Sao lưu bằng cpio
+`cpio` nhận danh sách file từ đầu vào. `-o` là tạo, `-t` là liệt kê, `-id` là giải nén và tạo thư mục. Chuyển vào thư mục trước để đường dẫn bên trong là tương đối.
+$ cd /etc/apt && find . | cpio -o > /tmp/vi-du.cpio
+$ cpio -t < /tmp/vi-du.cpio
+> Thêm điều kiện -name '*.log' để không nén lại các file đã có đuôi .xz.
+> cd /srv/cau-hinh rồi mới chạy find . | cpio -o > ~/cau-hinh.cpio
+! `-mtime 7` không có dấu cộng chỉ tìm file đúng 7 ngày tuổi.
+! `dd` chép theo khối và ghi thẳng lên thiết bị. Nhầm `if=` với `of=` là mất dữ liệu.
+=chuan-bi
+mkdir -p /srv/log-app/{web,api/cu} /srv/cau-hinh/site; for i in 1 3 6 9 12 20 45; do for k in web api api/cu; do f=/srv/log-app/$k/app-$i.log; seq 1 300 | sed "s/^/dong $k $i /" > $f; touch -d "$i days ago" $f; done; done; echo a > /srv/cau-hinh/chinh.conf; echo b > /srv/cau-hinh/site/web.conf; chown -R hocvien: /srv/log-app /srv/cau-hinh
+=kiem Log cũ hơn 7 ngày đã nén, bản gốc đã xóa
+n=$(find /srv/log-app -name '*.log' -mtime +7 | wc -l); [[ $n == 0 ]] || loi "Còn $n file log cũ chưa nén."; m=$(find /srv/log-app -name '*.log.xz' | wc -l); [[ $m == 12 ]] || loi "Có $m/12 file .log.xz."
+=kiem File nén mở được
+m=$(find /srv/log-app -name '*.xz' | wc -l); (( m > 0 )) || loi "Chưa có file nén nào."; find /srv/log-app -name '*.xz' -exec xz -t {} + || loi "Có file nén bị hỏng."
+=kiem Log trong 7 ngày gần nhất còn nguyên
+n=$(find /srv/log-app -name '*.log' | grep -cE 'app-(1|3|6)\.log$'); [[ $n == 9 ]] || loi "Chỉ còn $n/9 file log mới."; [[ $(find /srv/log-app -name '*.log.xz' | wc -l) -gt 0 ]] || loi "Chưa xử lý log cũ."
+=kiem Có bản sao cpio của /srv/cau-hinh
+f=$U/cau-hinh.cpio; [[ -s $f ]] || loi "Chưa có ~/cau-hinh.cpio."; cpio -t < $f 2>/dev/null | grep -q 'site/web.conf' || loi "Trong bản sao thiếu site/web.conf."
+=giai
+find /srv/log-app -name '*.log' -mtime +7
+find /srv/log-app -name '*.log' -mtime +7 -exec xz {} +
+find /srv/log-app -name '*.xz' -exec xz -t {} + && echo "File nén tốt"
+cd /srv/cau-hinh
+find . | cpio -o > ~/cau-hinh.cpio
+cpio -t < ~/cau-hinh.cpio
+cd ~
+=== 103.4
+~ Script kiểm tra đơn hàng in kết quả lẫn lỗi ra màn hình, trộn vào nhau. Bạn cần lưu riêng hai loại, đồng thời vẫn theo dõi được khi nó chạy. Sau đó tải lại hàng loạt các đơn bị lỗi.
+? Script là `/srv/don-hang/kiem-tra.sh`.
+? Lệnh tải lại một đơn là `/srv/don-hang/tai-lai.sh MÃ`, chỉ nhận mã qua tham số, không đọc từ đầu vào.
+# Ba luồng chuẩn
+Mỗi chương trình có stdin (số 0), stdout (số 1) và stderr (số 2). `>` chỉ chuyển stdout. `2>` chuyển stderr. Ghi nối thêm thì dùng `>>` và `2>>`.
+$ ls /etc/hostname /khong/co > ra.txt 2> loi.txt
+# Tách hai file
+Chạy script, cho stdout vào `~/ok.log` và stderr vào `~/loi.log`.
+$ cat ~/ok.log | head -n 3
+# Vừa xem vừa ghi
+`tee` chép đầu vào ra cả màn hình lẫn file. Muốn gộp stderr vào ống dẫn thì viết `2>&1` trước dấu `|`. Ghi toàn bộ vào `~/tat-ca.log`.
+$ date | tee ngay.txt
+# Biến kết quả thành tham số
+`xargs` đọc từng mục từ đầu vào rồi đưa vào cuối lệnh. `-n 1` là mỗi lần chạy một mục. Lấy mã đơn từ loi.log rồi chạy tai-lai.sh cho từng mã.
+$ echo 'a b c' | xargs -n 1 echo muc:
+> Mã đơn có dạng DH theo sau là số. Lọc bằng grep -oE 'DH[0-9]+' ~/loi.log
+> Ghép lại: grep ... ~/loi.log | xargs -n 1 /srv/don-hang/tai-lai.sh
+! Thứ tự quan trọng: `> file 2>&1` gộp cả hai vào file, còn `2>&1 > file` thì stderr vẫn ra màn hình.
+! Dùng `|` không có `2>&1` thì `tee` chỉ nhận được stdout.
+=chuan-bi
+mkdir -p /srv/don-hang; rm -f /srv/don-hang/da-tai.txt; cat > /srv/don-hang/kiem-tra.sh <<'X'
+#!/bin/bash
+for i in $(seq 1001 1040); do if (( i % 7 == 0 )); then echo "LOI: don DH$i thieu dia chi" >&2; else echo "OK: don DH$i"; fi; done
+X
+printf '#!/bin/bash\n[[ $# == 1 ]] || { echo "Can dung 1 ma don" >&2; exit 1; }\necho "$1" >> /srv/don-hang/da-tai.txt\necho "Da tai lai $1"\n' > /srv/don-hang/tai-lai.sh; chmod 755 /srv/don-hang/*.sh; chown -R hocvien: /srv/don-hang
+=kiem stdout nằm trong ok.log
+cmp -s <(/srv/don-hang/kiem-tra.sh 2>/dev/null) $U/ok.log || loi "~/ok.log chưa có, hoặc chưa đúng phần stdout."
+=kiem stderr nằm trong loi.log
+cmp -s <(/srv/don-hang/kiem-tra.sh 2>&1 >/dev/null) $U/loi.log || loi "~/loi.log chưa có, hoặc chưa đúng phần stderr."
+=kiem tat-ca.log có đủ cả hai loại
+f=$U/tat-ca.log; [[ -f $f ]] || loi "Chưa có ~/tat-ca.log."; [[ $(grep -c '^OK' $f) -ge 34 && $(grep -c '^LOI' $f) -ge 6 ]] || loi "File có $(grep -c '^OK' $f) dòng OK và $(grep -c '^LOI' $f) dòng LOI."
+=kiem Các đơn lỗi đã được tải lại
+f=/srv/don-hang/da-tai.txt; [[ -f $f ]] || loi "Chưa tải lại đơn nào."; [[ "$(sort -u $f)" == "$(/srv/don-hang/kiem-tra.sh 2>&1 >/dev/null | grep -oE 'DH[0-9]+' | sort)" ]] || loi "Danh sách đã tải lại: $(sort -u $f | xargs)"
+=giai
+/srv/don-hang/kiem-tra.sh > ~/ok.log 2> ~/loi.log
+/srv/don-hang/kiem-tra.sh 2>&1 | tee ~/tat-ca.log | tail -n 3
+grep -oE 'DH[0-9]+' ~/loi.log | xargs -n 1 /srv/don-hang/tai-lai.sh
+=== 103.5
+~ Bạn phải chạy một tác vụ đồng bộ kéo dài nhiều giờ qua SSH. Lần trước mạng rớt là tác vụ chết theo. Ngoài ra, một bản đồng bộ cũ vẫn đang chạy và cần dừng đúng cách để nó kịp ghi lại trạng thái.
+? Tác vụ cần chạy là `/srv/dong-bo/dong-bo.sh`.
+? Bản cũ là `/srv/dong-bo/ban-cu.sh`, nó ghi `da-luu` vào `/srv/dong-bo/trang-thai.txt` khi được dừng nhẹ nhàng.
+# Chạy nền và chạy trước
+Thêm `&` để chạy nền. `jobs` liệt kê tác vụ của shell này, `fg %1` đưa ra trước, Ctrl+Z tạm dừng, `bg %1` cho chạy tiếp ở nền.
+$ sleep 300 &
+$ jobs
+$ kill %1
+# Sống sót khi mất kết nối
+Khi phiên đóng, shell gửi tín hiệu HUP cho các tác vụ. `nohup` làm chương trình bỏ qua tín hiệu đó. Kết quả được ghi vào file bạn chỉ định.
+$ nohup lenh > ~/ket-qua.log 2>&1 &
+# Dùng tmux cho phiên làm việc dài
+`tmux` giữ nguyên cả màn hình làm việc trên máy chủ. Trong tmux, bấm Ctrl+B rồi D để tách ra, `tmux attach` để quay lại. Hãy tạo sẵn một phiên tên `deploy`.
+$ tmux new-session -d -s ten-phien
+$ tmux ls
+# Dừng đúng cách
+`pgrep -f` tìm theo cả dòng lệnh, `pkill -f` gửi tín hiệu cho các tiến trình khớp. Mặc định là TERM (15), chương trình bắt được để dọn dẹp. KILL (9) thì không.
+$ pgrep -af ban-cu
+> nohup /srv/dong-bo/dong-bo.sh > ~/dong-bo.log 2>&1 &
+> Chờ một hai giây sau khi gửi TERM, rồi xem file trang-thai.txt.
+! `pkill -f sh` khớp với mọi tiến trình có chữ "sh" trong lệnh. Chạy `pgrep -af` với cùng mẫu trước.
+! `killall` tìm theo tên chương trình, trong khi script có tên tiến trình là tên file script.
+=chuan-bi
+mkdir -p /srv/dong-bo; rm -f /srv/dong-bo/*.txt; printf '#!/bin/bash\nwhile sleep 2; do echo "$(date +%%T) dang dong bo"; done\n' > /srv/dong-bo/dong-bo.sh; printf '#!/bin/bash\ntrap "echo da-luu > /srv/dong-bo/trang-thai.txt; exit 0" TERM\nwhile :; do sleep 1; done\n' > /srv/dong-bo/ban-cu.sh; chmod 755 /srv/dong-bo/*.sh; chown -R hocvien: /srv/dong-bo; systemd-run -q --collect -p User=hocvien /srv/dong-bo/ban-cu.sh
+=kiem Tác vụ sống được sau khi đăng xuất
+p=$(pgrep -f '/srv/dong-bo/dong-bo.sh' | head -1); [[ -n $p ]] || loi "dong-bo.sh chưa chạy."
+i=$((16#$(awk '/^SigIgn/{print $2}' /proc/$p/status))); [[ $((i & 1)) == 1 || $(ps -o tty= -p $p) == pts* ]] || loi "Tác vụ này sẽ chết khi đóng phiên. Hãy chạy qua nohup hoặc trong tmux."
+=kiem Bản cũ đã dừng bằng SIGTERM
+! pgrep -f '/srv/dong-bo/ban-cu.sh' >/dev/null || loi "ban-cu.sh vẫn đang chạy."; grep -q da-luu /srv/dong-bo/trang-thai.txt 2>/dev/null || loi "Bản cũ bị dừng mà không kịp lưu trạng thái, có vẻ do dùng SIGKILL."
+=kiem Có phiên tmux tên deploy
+sudo -u hocvien tmux has-session -t deploy 2>/dev/null || loi "Chưa có phiên tmux tên deploy."
+=giai
+nohup /srv/dong-bo/dong-bo.sh > ~/dong-bo.log 2>&1 &
+pgrep -af ban-cu
+pkill -TERM -f /srv/dong-bo/ban-cu.sh
+sleep 3
+cat /srv/dong-bo/trang-thai.txt
+tmux new-session -d -s deploy
+tmux ls
+=== 103.6
+~ Mỗi khi chạy sao lưu, website chậm hẳn vì hai bên tranh CPU. Bạn không muốn dừng sao lưu, chỉ cần nó nhường CPU cho website. Một tiến trình báo cáo đang chạy cũng cần giảm ưu tiên ngay, không được khởi động lại.
+? Script sao lưu là `/srv/nen/sao-luu.sh`, chưa chạy.
+? Tiến trình báo cáo là `/srv/nen/bao-cao.sh`, đang chạy với nice 0.
+# Hiểu giá trị nice
+Nice đi từ -20 (ưu tiên cao nhất) tới 19 (nhường nhiều nhất), mặc định là 0. Nó chỉ có tác dụng khi CPU bận. Người dùng thường chỉ được tăng giá trị, root mới được giảm.
+$ nice
+# Xem nice của tiến trình
+Cột `NI` là giá trị nice. Trong `top`, bấm `r` để đổi nice của một tiến trình.
+$ ps -eo pid,ni,user,args --sort=-ni | head
+# Chạy một lệnh với nice cao
+`nice -n 15` đặt giá trị cho chương trình mới. Thêm `&` để chạy nền. Hãy chạy sao lưu với nice 15.
+$ nice -n 10 sleep 100 &
+# Đổi tiến trình đang chạy
+`renice` nhận giá trị mới và PID. Đưa tiến trình báo cáo lên nice 10. Nó thuộc tài khoản khác nên cần `sudo`.
+$ sudo renice -n 10 -p SO_PID
+> Lấy PID bằng pgrep -f bao-cao.sh
+> Bỏ trống -n thì nice dùng giá trị 10, không phải 15.
+! `nice -15 lenh` nghĩa là nice 15, không phải âm 15. Viết `-n` cho rõ.
+! Nice không giới hạn CPU. Muốn đặt trần thì dùng `CPUQuota` của systemd.
+=chuan-bi
+mkdir -p /srv/nen; for s in sao-luu bao-cao; do printf '#!/bin/bash\n# %s\nwhile :; do sleep 1; done\n' $s > /srv/nen/$s.sh; done; chmod 755 /srv/nen/*.sh; systemd-run -q --collect -p User=daemon /srv/nen/bao-cao.sh; sleep 1; pgrep -f /srv/nen/bao-cao.sh > /run/pid-bao-cao
+=kiem Sao lưu chạy với nice 15
+p=$(pgrep -f /srv/nen/sao-luu.sh | head -1); [[ -n $p ]] || loi "sao-luu.sh chưa chạy."; n=$(ps -o ni= -p $p | tr -d ' '); [[ $n == 15 ]] || loi "sao-luu.sh đang có nice $n."
+=kiem Tiến trình báo cáo đổi sang nice 10, không khởi động lại
+p=$(cat /run/pid-bao-cao); [[ -d /proc/$p ]] || loi "Tiến trình báo cáo ban đầu không còn chạy."; n=$(ps -o ni= -p $p | tr -d ' '); [[ $n == 10 ]] || loi "Tiến trình báo cáo đang có nice $n."
+=giai
+nice -n 15 /srv/nen/sao-luu.sh &
+pid=$(pgrep -f /srv/nen/bao-cao.sh)
+sudo renice -n 10 -p "$pid"
+ps -eo pid,ni,args | grep '/srv/nen' | grep -v grep
+=== 103.7
+~ Đội an ninh cần danh sách mọi địa chỉ IPv4 xuất hiện trong log, nhưng log cũng chứa số phiên bản trông rất giống IP. Ngoài ra, trước khi gửi log cho đối tác, mọi email trong đó phải được che đi.
+? Log nằm ở `/var/log/cong-vao.log`.
+? Kết quả: `~/ip.txt` (mỗi dòng một IP, không trùng, đã sắp xếp) và `~/log-che.txt`.
+# Ký hiệu cơ bản
+`.` là một ký tự bất kỳ, `*` là lặp từ 0 lần, `[0-9]` là một chữ số, `^` là đầu dòng, `$` là cuối dòng. Muốn khớp đúng dấu chấm thì viết `\.`.
+$ grep '^2026' /var/log/cong-vao.log | head -n 3
+# Biểu thức mở rộng
+`grep -E` hiểu thêm `+` (từ 1 lần), `?` (0 hoặc 1), `{1,3}` (từ 1 tới 3 lần), `|` (hoặc) và nhóm trong ngoặc. `egrep` là tên cũ của `grep -E`, `fgrep` là tên cũ của `grep -F`, tìm đúng chuỗi, không hiểu ký hiệu.
+$ echo 'ma AB12' | grep -E '[A-Z]{2}[0-9]+'
+# Chỉ lấy phần khớp
+`-o` in riêng phần khớp, `-w` đòi hai bên phải là ranh giới từ. IP trong log luôn đứng sau `ip=`, hãy dùng điều này để loại số phiên bản.
+$ echo 'gia=500 ma=7' | grep -oE 'gia=[0-9]+'
+# Che email bằng sed
+`sed -E` dùng biểu thức mở rộng. Thay mọi email bằng đúng chuỗi `[da-che]`, ghi kết quả vào `~/log-che.txt`.
+$ echo 'goi toi 0901234567' | sed -E 's/[0-9]{10}/[so]/g'
+> grep -oE 'ip=([0-9]{1,3}\.){3}[0-9]{1,3}' rồi cut -d= -f2 và sort -u.
+> Mẫu email đủ dùng ở đây: [A-Za-z0-9._+-]+@[A-Za-z0-9.-]+
+! Quên `\` trước dấu chấm thì `10a20b30c40` cũng bị coi là IP.
+! Quên `g` ở cuối lệnh `s` thì dòng có hai email chỉ che được email đầu.
+=chuan-bi
+awk 'BEGIN{srand(9); split("an.le binh+test chi_99 d.nguyen",t," "); for(i=1;i<=300;i++){ip="10." int(rand()*3) "." int(rand()*4) "." int(rand()*20+1); m=t[int(rand()*4)+1] "@vidu.vn"; r=i%5; printf "2026-12-30 %02d:%02d ", i/60, i%60; if(r==0) print "khoi dong phien ban 2.14.0.1"; else if(r==1) print "ip=" ip " dang nhap user=" m; else if(r==2) print "ip=" ip " chuyen tu " m " sang ke-toan@cong-ty.test"; else if(r==3) print "cap nhat thu vien 1.2.33.4 thanh cong"; else print "ip=" ip " dong ket noi"}}' > /var/log/cong-vao.log; chmod 644 /var/log/cong-vao.log
+=kiem Lọc đúng mọi địa chỉ IPv4
+f=$U/ip.txt; [[ -s $f ]] || loi "Chưa có ~/ip.txt."; d="$(grep -oE 'ip=[0-9.]+' /var/log/cong-vao.log | cut -d= -f2 | sort -u)"; t=$(comm -23 <(echo "$d") <(sort -u $f) | wc -l); [[ $t == 0 ]] || loi "Còn thiếu $t địa chỉ."; [[ $(wc -l < $f) == $(sort -u $f | wc -l) ]] || loi "Danh sách có dòng trùng."
+=kiem Không bắt nhầm số phiên bản
+f=$U/ip.txt; [[ -s $f ]] || loi "Chưa có ~/ip.txt."; x=$(grep -vxE '10\.[0-2]\.[0-3]\.[0-9]+' $f | head -1); [[ -z $x ]] || loi "Dòng không phải IP của khách: $x"
+=kiem Che được mọi email
+f=$U/log-che.txt; [[ -s $f ]] || loi "Chưa có ~/log-che.txt."; ! grep -q '@' $f || loi "Còn email: $(grep -m1 -o '[^ ]*@[^ ]*' $f)"; [[ $(wc -l < $f) == 300 ]] || loi "File có $(wc -l < $f) dòng, log gốc có 300."; [[ $(grep -o '\[da-che\]' $f | wc -l) == 180 ]] || loi "Cần thay mỗi email bằng đúng chuỗi [da-che]."
+=giai
+grep -oE 'ip=([0-9]{1,3}\.){3}[0-9]{1,3}' /var/log/cong-vao.log | cut -d= -f2 | sort -u > ~/ip.txt
+wc -l ~/ip.txt
+sed -E 's/[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+/[da-che]/g' /var/log/cong-vao.log > ~/log-che.txt
+head -n 3 ~/log-che.txt
+=== 103.8
+~ Máy chủ cũ chỉ có vi, không có trình soạn thảo nào khác. Bạn phải sửa file cấu hình 300 dòng: đổi tên miền cũ, xóa một khối không còn dùng và bỏ chú thích ở dòng cổng.
+? File là `/srv/vi/may-chu.conf`.
+? Tên miền cũ là `cu.test`, tên miền mới là `moi.test`.
+? Khối cần xóa nằm giữa `# BAT DAU KHOI CU` và `# KET THUC KHOI CU`, xóa cả hai dòng đó.
+# Ba chế độ của vi
+Mở file là ở chế độ lệnh. `i`, `a`, `o` chuyển sang chế độ gõ chữ. Esc quay về chế độ lệnh. `:` mở dòng lệnh ở cuối màn hình.
+$ vi /srv/vi/may-chu.conf
+# Di chuyển và tìm
+Ở chế độ lệnh: `gg` về đầu file, `G` tới cuối, `42G` tới dòng 42, `/chữ` tìm xuống, `n` tìm tiếp, `0` và `$` về đầu và cuối dòng.
+# Thay thế toàn file
+Gõ lệnh sau trong vi. `%` là mọi dòng, `g` là mọi chỗ trên một dòng.
+$ :%s/cu\.test/moi.test/g
+# Xóa, chép và lưu
+`dd` xóa một dòng, `12dd` xóa 12 dòng, `yy` chép, `p` dán, `x` xóa một ký tự, `u` hoàn tác. `:wq` lưu và thoát. Dòng `#port=8443` cần bỏ dấu `#`.
+# Đặt vi làm trình soạn thảo mặc định
+Nhiều lệnh như `crontab -e` mở trình soạn thảo theo biến `EDITOR`. Thêm `export EDITOR=vi` vào `~/.bashrc`.
+> Xóa khối trong một lệnh: :/BAT DAU KHOI CU/,/KET THUC KHOI CU/d
+> Chưa quen vi thì chạy vimtutor, khoảng 20 phút là dùng được.
+! Gõ chữ ngay khi vừa mở file thì vi hiểu từng phím là lệnh. Bấm Esc rồi `u` để hoàn tác.
+! `:wq` báo "readonly" nghĩa là bạn mở file của root. Thoát bằng `:q!` rồi mở lại với `sudo`.
+=chuan-bi
+mkdir -p /srv/vi; awk 'BEGIN{for(i=1;i<=300;i++){ if(i==40) print "#port=8443"; else if(i==120) print "# BAT DAU KHOI CU"; else if(i>120&&i<141) print "cu_tham_so_" i "=1"; else if(i==141) print "# KET THUC KHOI CU"; else if(i%23==0) print "may" i "=web" i ".cu.test,du-phong.cu.test"; else print "tham_so_" i "=" i*3 }}' > /srv/vi/may-chu.conf; chown -R hocvien: /srv/vi; update-alternatives --set editor /bin/nano >/dev/null 2>&1; true
+=kiem Thay hết tên miền cũ
+f=/srv/vi/may-chu.conf; n=$(grep -c 'cu\.test' $f); [[ $n == 0 ]] || loi "Còn $n dòng chứa cu.test."; [[ $(grep -o 'moi\.test' $f | wc -l) == 24 ]] || loi "Số lần xuất hiện của moi.test chưa đúng."
+=kiem Xóa khối cấu hình thừa
+f=/srv/vi/may-chu.conf; ! grep -qE 'KHOI CU|^cu_tham_so' $f || loi "Khối cũ vẫn còn."; [[ $(wc -l < $f) == 278 ]] || loi "File còn $(wc -l < $f) dòng, cần 278. Có thể bạn đã xóa thừa hoặc thiếu."
+=kiem Dòng cổng đã được bật
+grep -qx 'port=8443' /srv/vi/may-chu.conf || loi "Chưa có dòng port=8443 không có dấu #."
+=kiem EDITOR mặc định là vi
+e="$(vo hocvien 'echo $EDITOR')"; [[ $e == *vi || $e == *vim ]] || loi "Trong shell mới, EDITOR là ${e:-chưa đặt}."
+=giai
+# Các lệnh dưới đây giống hệt khi bạn gõ trong vi, chỉ khác là chạy tự động
+vi -es /srv/vi/may-chu.conf <<'X'
+:%s/cu\.test/moi.test/g
+:/BAT DAU KHOI CU/,/KET THUC KHOI CU/d
+:%s/^#port=/port=/
+:wq
+X
+grep -n port= /srv/vi/may-chu.conf
+echo 'export EDITOR=vi' >> ~/.bashrc
+source ~/.bashrc

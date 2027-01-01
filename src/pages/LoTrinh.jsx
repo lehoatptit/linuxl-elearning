@@ -103,15 +103,10 @@ const GOALS = [
   ['job', 'Làm quản trị máy chủ'],
 ];
 const ENV = {
-  S: ['Sandbox', '#dcefe4', '#0b5a33', 'Lab này dự kiến chạy trong sandbox trên trình duyệt.'],
-  V: [
-    'Cần máy ảo',
-    '#dfe6ef',
-    '#343b3f',
-    'Lab này cần máy ảo riêng. Máy chủ hiện tại chưa hỗ trợ, nên bài sẽ mở sau.',
-  ],
-  Q: ['Tình huống', '#fbe8c8', '#6b4300', 'Bài này làm bằng câu hỏi tình huống, không cần terminal.'],
+  S: ['Lab thực hành', '#dcefe4', '#0b5a33'],
+  Q: ['Câu hỏi', '#fbe8c8', '#6b4300'],
 };
+const duongLab = (l) => `/phong-lab/?bai=${l.c}&chay`;
 const mins = (l) => (l.w ? 25 + l.w * 10 : 15),
   dur = (m) => (m < 60 ? m + ' phút' : ((m / 60) | 0) + ' giờ' + (m % 60 ? ' ' + (m % 60) + ' phút' : ''));
 const plain = (s) =>
@@ -122,8 +117,13 @@ const plain = (s) =>
     .replace(/đ/g, 'd')
     .replace(/\s+/g, ' ');
 ALL.forEach((l) => {
-  l.find = plain([l.c, l.t, l.tn, l.m.join(' '), l.k.join(' '), l.lt].join(' '));
+  l.find = plain([l.c, l.t, l.tn, l.m.join(' '), l.k.join(' '), l.lt, l.th].join(' '));
 });
+const TAM_GIAC = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M7 4.5v15l12-7.5z" />
+  </svg>
+);
 export default class LoTrinh extends Component {
   constructor(p) {
     super(p);
@@ -263,7 +263,16 @@ export default class LoTrinh extends Component {
       hasNext: !!n,
       noNext: !n,
       next: n
-        ? { m: n.m, lt: n.lt, c: n.c, t: n.t, why: this.why(n, S.goal, S.done), open: () => this.show(n) }
+        ? {
+            m: n.m,
+            lt: n.lt,
+            c: n.c,
+            t: n.t,
+            why: this.why(n, S.goal, S.done),
+            lab: duongLab(n),
+            q: n.e === 'Q',
+            open: () => this.show(n),
+          }
         : {},
       queue: plan.slice(1, 4).map((l) => ({ c: l.c, t: l.t, time: dur(mins(l)), open: () => this.show(l) })),
       stages: D.map((s) => {
@@ -311,7 +320,7 @@ export default class LoTrinh extends Component {
       filters: [
         ['all', 'Tất cả'],
         ['todo', 'Chưa học'],
-        ['sand', 'Lab sandbox'],
+        ['sand', 'Lab thực hành'],
       ].map(([id, t]) => ({ t, on: S.f === id, ...pill(S.f === id), pick: () => this.setState({ f: id }) })),
       summary: q
         ? `Tìm thấy ${count} bài.`
@@ -336,7 +345,15 @@ export default class LoTrinh extends Component {
             env: e[0],
             ebg: e[1],
             eink: e[2],
-            note: e[3],
+            th: l.th,
+            b: l.b,
+            lab: duongLab(l),
+            labT: l.e === 'Q' ? 'Bắt đầu làm bài' : 'Bắt đầu thực hành',
+            ckT: l.e === 'Q' ? 'Câu hỏi trong bài' : 'Hệ thống sẽ kiểm tra',
+            note:
+              l.e === 'Q'
+                ? 'Bài này làm bằng câu hỏi tình huống. Bạn vẫn mở được máy Linux bên cạnh để thử lệnh.'
+                : 'Bấm nút để mở một máy Linux thật ngay trong trình duyệt. Không cần cài gì, làm sai thì tạo lại máy.',
             time: l.w ? 'Trọng số ' + l.w : '15 phút',
             k: l.k,
             m: l.m,
@@ -354,7 +371,6 @@ export default class LoTrinh extends Component {
               (need.length
                 ? 'Nên học trước: ' + need.map((c) => `${c} ${BY[c].t}`).join('; ') + '.'
                 : 'Học được ngay, không cần bài nào trước.'),
-            play: l.c === 'K9' || l.c === '104.5',
             toggle: () => this.setState({ open: open ? '' : l.c }),
             mark: () => this.save({ done: d ? S.done.filter((c) => c !== l.c) : [...S.done, l.c] }),
             markT: d ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học',
@@ -451,24 +467,29 @@ export default class LoTrinh extends Component {
                     <p style={{ margin: '0' }}>
                       <span style={{ color: '#a9b7ca' }}>Lab:</span> {v.next.lt}
                     </p>
-                    <button
-                      className="pri"
-                      onClick={v.next.open}
-                      style={{
-                        marginTop: '8px',
-                        minHeight: '48px',
-                        padding: '0 22px',
-                        border: '0',
-                        borderRadius: '4px',
-                        background: '#2460f0',
-                        color: '#fff',
-                        fontSize: '16px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Xem bài và lab
-                    </button>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '8px' }}>
+                      <a className="pri nut-lab" href={v.next.lab}>
+                        {TAM_GIAC}
+                        {v.next.q ? 'Bắt đầu làm bài' : 'Bắt đầu thực hành'}
+                      </a>
+                      <button
+                        className="sec"
+                        onClick={v.next.open}
+                        style={{
+                          minHeight: '48px',
+                          padding: '0 18px',
+                          border: '1px solid #4a5a74',
+                          borderRadius: '4px',
+                          background: 'transparent',
+                          color: '#eef3fa',
+                          fontSize: '16px',
+                          fontWeight: '500',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Xem nội dung bài
+                      </button>
+                    </div>
                   </div>
                   <div
                     style={{
@@ -991,7 +1012,25 @@ export default class LoTrinh extends Component {
                               >
                                 Lab: {l.lt}
                               </h4>
-                              <span style={{ color: '#465468' }}>Hệ thống sẽ kiểm tra</span>
+                              <p style={{ margin: '0' }}>{l.th}</p>
+                              <a className="pri nut-lab" href={l.lab}>
+                                {TAM_GIAC}
+                                {l.labT}
+                              </a>
+                              <p style={{ margin: '0', fontSize: '15px', color: '#465468' }}>{l.note}</p>
+                              {l.b.length > 0 && (
+                                <>
+                                  <strong style={{ fontWeight: '600', marginTop: '6px' }}>
+                                    Các bước trong lab
+                                  </strong>
+                                  <ol className="ds">
+                                    {l.b.map((k, i) => (
+                                      <li key={i}>{k}</li>
+                                    ))}
+                                  </ol>
+                                </>
+                              )}
+                              <strong style={{ fontWeight: '600', marginTop: '6px' }}>{l.ckT}</strong>
                               <ol
                                 style={{
                                   margin: '0',
@@ -1005,7 +1044,6 @@ export default class LoTrinh extends Component {
                                   <li key={i}>{k}</li>
                                 ))}
                               </ol>
-                              <p style={{ margin: '0', fontSize: '15px', color: '#465468' }}>{l.note}</p>
                               <div
                                 style={{
                                   marginTop: 'auto',
@@ -1015,26 +1053,6 @@ export default class LoTrinh extends Component {
                                   gap: '10px',
                                 }}
                               >
-                                {l.play && (
-                                  <>
-                                    <a
-                                      className="pri"
-                                      href="/phong-lab/"
-                                      style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        minHeight: '46px',
-                                        padding: '0 20px',
-                                        borderRadius: '4px',
-                                        background: '#2460f0',
-                                        color: '#fff',
-                                        fontWeight: '600',
-                                      }}
-                                    >
-                                      Vào phòng lab
-                                    </a>
-                                  </>
-                                )}
                                 <button
                                   className="sec"
                                   onClick={l.mark}

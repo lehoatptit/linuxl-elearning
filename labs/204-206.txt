@@ -1,0 +1,410 @@
+=== 204.1
+~ Lúc nửa đêm, hệ thống giám sát báo một ổ trong RAID 1 đã hỏng. Dữ liệu vẫn đọc được nhờ ổ còn lại, nhưng nếu ổ đó hỏng nốt thì mất hết. Bạn cần thay ổ mà không dừng dịch vụ.
+? Thiết bị RAID là `/dev/md0`, gắn ở `/srv/raid`, gồm hai ổ.
+? Ổ mới đã cắm sẵn, số serial là `thaythe`.
+# Đọc tình trạng
+Trong `/proc/mdstat`, `[UU]` là hai ổ đều tốt, `[U_]` là thiếu một ổ, `(F)` là ổ hỏng. RAID 0 nhanh nhưng mất một ổ là mất hết, RAID 1 giữ hai bản giống nhau, RAID 5 cần từ 3 ổ và chịu được một ổ hỏng.
+$ cat /proc/mdstat
+$ sudo mdadm --detail /dev/md0
+# Gỡ ổ hỏng
+Ổ phải ở trạng thái faulty thì mới gỡ được. Nếu chưa, đánh dấu bằng `--fail` trước.
+$ sudo mdadm /dev/md0 --remove /dev/o-hong
+# Thêm ổ mới
+Ổ mới phải có dung lượng bằng hoặc lớn hơn. RAID tự đồng bộ ngay khi thêm.
+$ lsblk -o NAME,SIZE,SERIAL
+$ sudo mdadm /dev/md0 --add /dev/o-moi
+# Theo dõi và lưu cấu hình
+Chờ tới khi thấy `[UU]`. Ghi cấu hình vào `/etc/mdadm/mdadm.conf` để mảng giữ đúng tên sau khi khởi động.
+$ watch cat /proc/mdstat
+$ sudo mdadm --detail --scan
+> Tên ổ hỏng nằm ở cuối kết quả của mdadm --detail, cạnh chữ faulty.
+> Lưu cấu hình: sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+! RAID không phải là sao lưu. Xóa nhầm một file thì cả hai ổ cùng mất file đó.
+! Gỡ nhầm ổ còn tốt làm mảng ngừng hoạt động. Đối chiếu số serial trước khi rút ổ thật.
+=chuan-bi
+a=$(/opt/hoclinux/o-dia.sh cu1 200); b=$(/opt/hoclinux/o-dia.sh cu2 200); /opt/hoclinux/o-dia.sh thaythe 200; modprobe raid1; mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 --assume-clean $a $b 2>/dev/null; mkfs.ext4 -q /dev/md0; mkdir -p /srv/raid; mount /dev/md0 /srv/raid; echo 'so lieu quan trong' > /srv/raid/so-lieu.txt; sync; mdadm -q /dev/md0 --fail $b; sed -i '/^ARRAY/d' /etc/mdadm/mdadm.conf; true
+=kiem Ổ hỏng đã được gỡ
+! grep -q '(F)' /proc/mdstat || loi "Ổ hỏng vẫn còn trong mảng."; [[ -e /sys/block/md0 ]] || loi "/dev/md0 không còn hoạt động."; d=$(lsblk -dno NAME,SERIAL | awk '$2=="cu2"{print $1}'); ! grep -qw "$d\[[0-9]*\]" /proc/mdstat || loi "Ổ cũ bị hỏng vẫn đang nằm trong mảng."
+=kiem RAID đồng bộ xong với ổ mới
+d=$(lsblk -dno NAME,SERIAL | awk '$2=="thaythe"{print $1}'); grep -q "$d\[" /proc/mdstat || loi "Ổ mới /dev/$d chưa nằm trong mảng."; grep -q '\[UU\]' /proc/mdstat || loi "Mảng chưa đồng bộ xong: $(grep -oE 'recovery = *[0-9.]+%|\[[U_]+\]' /proc/mdstat | tail -1)"
+=kiem Dữ liệu còn nguyên, cấu hình đã lưu
+grep -q 'so lieu quan trong' /srv/raid/so-lieu.txt 2>/dev/null || loi "Không đọc được dữ liệu trong /srv/raid."; grep -q '^ARRAY /dev/md' /etc/mdadm/mdadm.conf || loi "Chưa lưu mảng vào /etc/mdadm/mdadm.conf."
+=giai
+cat /proc/mdstat
+sudo mdadm --detail /dev/md0 | tail -n 5
+hong=$(sudo mdadm --detail /dev/md0 | awk '/faulty/{print $NF}')
+sudo mdadm /dev/md0 --remove "$hong"
+moi=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="thaythe"{print $1}')
+sudo mdadm /dev/md0 --add "$moi"
+sudo mdadm --wait /dev/md0
+cat /proc/mdstat
+sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+=== 204.2
+~ Thay vì gắn thêm ổ vào từng máy, công ty mua một thiết bị lưu trữ chung và chia ổ qua mạng bằng iSCSI. Bạn cần nối may01 tới ổ được cấp và bảo đảm nó tự nối lại sau khi khởi động.
+? Thiết bị lưu trữ (target) ở địa chỉ `10.40.0.1`, cổng mặc định 3260.
+? Ổ được cấp có dung lượng 200 MB.
+# Các khái niệm
+Target là bên cung cấp ổ, initiator là bên sử dụng. Mỗi bên có một tên IQN dạng `iqn.năm-tháng.tên-miền:tên`. LUN là số thứ tự ổ trong target.
+$ sudo cat /etc/iscsi/initiatorname.iscsi
+# Dò tìm target
+Khởi động dịch vụ `iscsid`, rồi hỏi máy lưu trữ xem có target nào.
+$ sudo systemctl enable --now iscsid
+$ sudo iscsiadm -m discovery -t sendtargets -p DIA-CHI
+# Đăng nhập
+Sau khi đăng nhập, kernel tạo một ổ mới như ổ thường. `lsblk -S` hiện cột TRAN với giá trị `iscsi`.
+$ sudo iscsiadm -m node -T TEN-IQN -p DIA-CHI --login
+$ lsblk -S
+# Tự kết nối khi khởi động
+Đổi `node.startup` thành `automatic` cho target này.
+$ sudo iscsiadm -m node -T TEN-IQN -p DIA-CHI --op update -n node.startup -v automatic
+# Chỉnh ổ vật lý
+Với ổ thật: `hdparm` xem và đổi tham số ổ SATA, `nvme list` liệt kê ổ NVMe, `fstrim` báo cho SSD biết vùng không dùng nữa. Tham số của từng ổ nằm trong `/sys/block/TÊN/queue`.
+$ cat /sys/block/sda/queue/scheduler
+> Tên IQN là cột cuối trong kết quả của lệnh discovery.
+> Nếu có một target duy nhất, iscsiadm -m node --login sẽ đăng nhập luôn.
+! Hai máy cùng gắn một ổ iSCSI có ext4 sẽ làm hỏng dữ liệu. Muốn dùng chung phải có hệ thống file cụm như GFS2.
+! Khi khai báo trong fstab, thêm `_netdev` để máy chờ có mạng rồi mới gắn.
+=chuan-bi
+ip netns add luutru; ip link add lt0 type veth peer name eth0 netns luutru; ip addr add 10.40.0.2/24 dev lt0; ip link set lt0 up; ip -n luutru addr add 10.40.0.1/24 dev eth0; ip -n luutru link set eth0 up; ip -n luutru link set lo up
+truncate -s 200M /var/lib/hoclinux-iscsi.img; systemctl stop iscsid iscsid.socket 2>/dev/null; rm -rf /etc/iscsi/nodes /etc/iscsi/send_targets /var/lib/iscsi/nodes /var/lib/iscsi/send_targets; [[ -s /etc/iscsi/initiatorname.iscsi ]] && grep -q iqn /etc/iscsi/initiatorname.iscsi || echo "InitiatorName=$(iscsi-iname)" > /etc/iscsi/initiatorname.iscsi
+systemd-run -q --collect --unit=target-gia ip netns exec luutru tgtd -f; cho 'ip netns exec luutru tgtadm --op show --mode sys' 40; T='ip netns exec luutru tgtadm --lld iscsi'; $T --op new --mode target --tid 1 -T iqn.2026-12.test.cong-ty:kho1; $T --op new --mode logicalunit --tid 1 --lun 1 -b /var/lib/hoclinux-iscsi.img; $T --op bind --mode target --tid 1 -I ALL
+=kiem Đăng nhập được target
+iscsiadm -m session 2>/dev/null | grep -q 'iqn.2026-12.test.cong-ty:kho1' || loi "Chưa có phiên iSCSI nào tới target kho1."
+=kiem Ổ iSCSI xuất hiện
+lsblk -dnro TRAN,SIZE | grep -q '^iscsi 200M' || loi "Chưa thấy ổ iSCSI 200 MB trong lsblk -S."
+=kiem Tự kết nối sau khi khởi động
+iscsiadm -m node -T iqn.2026-12.test.cong-ty:kho1 2>/dev/null | grep -q '^node.startup = automatic' || loi "node.startup của target chưa phải automatic."
+=giai
+sudo systemctl enable --now iscsid
+sudo iscsiadm -m discovery -t sendtargets -p 10.40.0.1
+iqn=$(sudo iscsiadm -m node | awk '{print $2; exit}')
+sudo iscsiadm -m node -T "$iqn" -p 10.40.0.1 --login
+sudo iscsiadm -m node -T "$iqn" -p 10.40.0.1 --op update -n node.startup -v automatic
+sleep 2
+sudo iscsiadm -m session
+lsblk -S
+=== 204.3
+~ Thư mục /data của phòng thiết kế đã dùng 90% và họ vẫn đang làm việc. Ổ mới vừa được gắn vào máy. Nhờ LVM, bạn tăng dung lượng được ngay mà không phải tháo /data.
+? `/data` nằm trên LV `lv_data` của nhóm `vg_kho`. Hệ thống file là ext4.
+? Ổ mới có serial `them`, dung lượng 1 GB, chưa có gì trên đó.
+? Cần tăng `/data` thêm đúng 500 MB, và tạo snapshot tên `truoc-nang-cap` dung lượng 100 MB.
+# Ba lớp của LVM
+PV là ổ hoặc phân vùng đã khai báo cho LVM. VG gom nhiều PV thành một kho dung lượng chung. LV là phần cắt ra từ VG để tạo hệ thống file.
+$ sudo pvs
+$ sudo vgs
+$ sudo lvs
+# Thêm ổ vào nhóm
+`pvcreate` khai báo ổ, `vgextend` thêm vào VG. Cột VFree của `vgs` là phần còn trống.
+$ sudo pvcreate /dev/o-moi
+$ sudo vgextend ten-vg /dev/o-moi
+# Mở rộng LV và hệ thống file
+`-L +500M` là tăng thêm, `-L 500M` không có dấu cộng là đặt thành. `-r` mở rộng luôn hệ thống file bên trong, không cần tháo.
+$ sudo lvextend -r -L +DUNG-LUONG /dev/ten-vg/ten-lv
+$ df -h /data
+# Snapshot trước khi thay đổi lớn
+Snapshot giữ lại trạng thái hiện tại để quay lui. Dung lượng của nó chỉ cần đủ chứa phần thay đổi về sau. `lvconvert --merge` khôi phục từ snapshot.
+$ sudo lvcreate -s -n ten-snapshot -L DUNG-LUONG /dev/ten-vg/ten-lv
+> Nếu quên -r, chạy tiếp: sudo resize2fs /dev/vg_kho/lv_data
+> Kiểm tra cuối cùng bằng sudo lvs, snapshot có cột Origin là lv_data.
+! Thu nhỏ LV mà chưa thu nhỏ hệ thống file là mất dữ liệu. XFS không thu nhỏ được.
+! Snapshot đầy thì trở nên vô dụng. Theo dõi cột Data% và xóa khi không cần.
+=chuan-bi
+d=$(/opt/hoclinux/o-dia.sh kho1 400); /opt/hoclinux/o-dia.sh them 1024; pvcreate -q $d; vgcreate -q vg_kho $d; lvcreate -q -n lv_data -l 100%FREE vg_kho; mkfs.ext4 -q /dev/vg_kho/lv_data; mkdir -p /data; mount /dev/vg_kho/lv_data /data; head -c 30M /dev/urandom > /data/ban-ve.psd; sha256sum /data/ban-ve.psd > /root/bv.sum; lvs --noheadings --units m --nosuffix -o lv_size vg_kho/lv_data | tr -d ' ' | cut -d. -f1 > /root/lv-goc; stat -c %Y /proc/self >/dev/null; findmnt -no ID /data > /root/gan-id; true
+=kiem VG có thêm ổ mới
+d=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="them"{print $1}'); [[ $(pvs --noheadings -o vg_name $d 2>/dev/null | tr -d ' ') == vg_kho ]] || loi "$d chưa thuộc nhóm vg_kho."
+=kiem LV và hệ thống file tăng 500 MB
+n=$(lvs --noheadings --units m --nosuffix -o lv_size vg_kho/lv_data | tr -d ' ' | cut -d. -f1); g=$(cat /root/lv-goc); [[ $((n - g)) == 500 ]] || loi "lv_data đã tăng $((n - g)) MB, cần đúng 500 MB."; f=$(df -m --output=size /data | tail -1 | tr -d ' '); (( f > g + 350 )) || loi "Hệ thống file trong /data mới có $f MB, chưa được mở rộng theo LV."
+=kiem Có snapshot truoc-nang-cap
+[[ $(lvs --noheadings -o origin vg_kho/truoc-nang-cap 2>/dev/null | tr -d ' ') == lv_data ]] || loi "Chưa có snapshot truoc-nang-cap của lv_data."
+=kiem /data không bị ngắt, dữ liệu còn nguyên
+mountpoint -q /data || loi "/data không còn được gắn."; [[ $(findmnt -no ID /data) == $(cat /root/gan-id) ]] || loi "/data đã bị tháo ra rồi gắn lại."; sha256sum -c --status /root/bv.sum || loi "File ban-ve.psd đã thay đổi."; [[ $(lvs --noheadings -o lv_name vg_kho | wc -l) -gt 1 ]] || loi "Chưa làm xong các bước trên."
+=giai
+sudo pvs; sudo vgs; sudo lvs
+o=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="them"{print $1}')
+sudo pvcreate "$o"
+sudo vgextend vg_kho "$o"
+sudo lvextend -r -L +500M /dev/vg_kho/lv_data
+df -h /data
+sudo lvcreate -s -n truoc-nang-cap -L 100M /dev/vg_kho/lv_data
+sudo lvs
+=== 205.1
+~ may01 phải nối hai mạng: mạng văn phòng và mạng máy chủ. Mạng máy chủ còn có một mạng con phía sau bộ định tuyến riêng. Bạn đặt địa chỉ và tuyến đường bằng lệnh ip.
+? Card `lan0` nối mạng văn phòng, cần IP `192.168.1.10/24`. Trong mạng này có máy `192.168.1.1`.
+? Card `lan1` nối mạng máy chủ, cần IP `10.50.0.10/24`. Bộ định tuyến ở đó là `10.50.0.1`.
+? Mạng lưu trữ `10.60.0.0/24` nằm sau `10.50.0.1`, có máy `10.60.0.5`.
+# Bật card và đặt địa chỉ
+Card mới thường ở trạng thái DOWN. Lệnh `ip` thay cho `ifconfig` và `route` cũ.
+$ ip -br link
+$ sudo ip link set CARD up
+$ sudo ip addr add DIA-CHI/24 dev CARD
+# Kiểm tra từng mạng
+Khi đặt địa chỉ, kernel tự thêm tuyến tới mạng đó. Ping máy trong từng mạng.
+$ ip route
+$ ping -c 2 DIA-CHI
+# Thêm tuyến tĩnh
+Mạng không nối trực tiếp thì cần chỉ đường qua một máy nằm trong mạng nối trực tiếp.
+$ sudo ip route add MANG/24 via BO-DINH-TUYEN
+# Bảng ARP
+ARP ghép địa chỉ IP với địa chỉ MAC trong cùng một mạng. `REACHABLE` là vừa liên lạc được, `FAILED` là hỏi mà không ai trả lời.
+$ ip neigh
+# Mạng không dây
+`iw dev` xem card Wi-Fi, `iw dev wlan0 scan` quét mạng, `wpa_supplicant` lo phần xác thực. Máy lab không có card này.
+> Làm theo thứ tự: bật hai card, đặt hai địa chỉ, ping, rồi mới thêm tuyến.
+> Gõ nhầm địa chỉ thì xóa bằng ip addr del với đúng địa chỉ đó.
+! Thêm tuyến qua một gateway không nằm trong mạng nối trực tiếp sẽ báo "Nexthop has invalid gateway".
+! Đặt hai tuyến mặc định trên hai card làm gói đi ra một đường và về đường khác.
+=chuan-bi
+for n in vp rt kho; do ip netns add $n; ip -n $n link set lo up; done; for c in lan0 lan1; do ip link del $c 2>/dev/null; done; ip link add lan0 type veth peer name eth0 netns vp; ip link add lan1 type veth peer name eth0 netns rt; ip -n vp addr add 192.168.1.1/24 dev eth0; ip -n vp link set eth0 up; ip -n rt addr add 10.50.0.1/24 dev eth0; ip -n rt link set eth0 up
+ip -n rt link add eth1 type veth peer name eth0 netns kho; ip -n rt addr add 10.60.0.1/24 dev eth1; ip -n rt link set eth1 up; ip -n kho addr add 10.60.0.5/24 dev eth0; ip -n kho link set eth0 up; ip -n kho route add default via 10.60.0.1; ip netns exec rt sysctl -qw net.ipv4.ip_forward=1
+=kiem Hai card đúng IP
+ip -4 -br addr show lan0 | grep -q '192.168.1.10/24' || loi "lan0 chưa có 192.168.1.10/24."; ip -4 -br addr show lan1 | grep -q '10.50.0.10/24' || loi "lan1 chưa có 10.50.0.10/24."
+=kiem Ping được cả hai mạng
+ping -c1 -W3 192.168.1.1 >/dev/null 2>&1 || loi "Chưa ping được 192.168.1.1."; ping -c1 -W3 10.50.0.1 >/dev/null 2>&1 || loi "Chưa ping được 10.50.0.1."
+=kiem Tuyến tĩnh tới mạng lưu trữ hoạt động
+[[ $(ip route show 10.60.0.0/24) == *'via 10.50.0.1'* ]] || loi "Chưa có tuyến 10.60.0.0/24 qua 10.50.0.1."; ping -c1 -W3 10.60.0.5 >/dev/null 2>&1 || loi "Chưa ping được 10.60.0.5."
+=giai
+ip -br link
+sudo ip link set lan0 up
+sudo ip link set lan1 up
+sudo ip addr add 192.168.1.10/24 dev lan0
+sudo ip addr add 10.50.0.10/24 dev lan1
+sleep 2
+ping -c 1 192.168.1.1
+ping -c 1 10.50.0.1
+sudo ip route add 10.60.0.0/24 via 10.50.0.1
+ping -c 2 10.60.0.5
+ip neigh
+=== 205.2
+~ Máy chủ web gửi yêu cầu tới dịch vụ thanh toán mà không bao giờ nhận được trả lời. Ping cũng im lặng. Bạn bắt gói tin để biết gói đi tới đâu, rồi sửa đúng chỗ.
+? Dịch vụ thanh toán ở `10.70.2.20`, cổng 8443, sau bộ định tuyến `10.70.1.1`.
+? Bạn vào được bộ định tuyến bằng cách thêm `sudo ip netns exec dinhtuyen` trước lệnh, và vào máy thanh toán bằng `sudo ip netns exec thanhtoan`.
+# Bắt gói trên máy của mình
+`-i` chọn card, `-n` không đổi IP thành tên, `-c` dừng sau số gói cho trước, `-w` lưu vào file. Sau các tùy chọn là bộ lọc.
+$ sudo tcpdump -i lan0 -n -c 5 icmp
+$ sudo tcpdump -i lan0 -n -w ~/goi.pcap host 10.70.2.20 &
+# Theo gói qua từng chặng
+Chạy `ping` ở nền và bắt gói lần lượt trên các card của bộ định tuyến: `eth0` phía bạn, `eth1` phía máy thanh toán. Chỗ nào có gói hỏi mà không có gói trả lời thì lỗi nằm phía sau chỗ đó.
+$ ping 10.70.2.20 > /dev/null &
+$ sudo ip netns exec dinhtuyen tcpdump -i eth1 -n -c 4 icmp
+# Kiểm tra đường về
+Gói tới nơi chưa đủ, máy đích còn phải biết đường trả lời. Xem bảng định tuyến của máy thanh toán.
+$ sudo ip netns exec thanhtoan ip route
+# Sửa và ghi lại
+Thêm tuyến về mạng `10.70.1.0/24` trên máy thanh toán. Ghi tên máy có lỗi, `dinhtuyen` hoặc `thanhtoan`, vào `~/may-loi.txt`. Lưu gói bắt được vào `~/goi.pcap`.
+$ sudo nmap -p 8443 10.70.2.20
+> File goi.pcap cần có cả gói hỏi lẫn gói trả lời, nên hãy bắt lại sau khi đã sửa.
+> sudo ip netns exec thanhtoan ip route add 10.70.1.0/24 via 10.70.2.1
+! Bắt gói không lọc trên máy bận tạo ra file rất lớn. Luôn đặt bộ lọc và `-c`.
+! Chỉ quét cổng bằng `nmap` trên hệ thống bạn được phép kiểm tra.
+=chuan-bi
+for n in dinhtuyen thanhtoan; do ip netns add $n; ip -n $n link set lo up; done; ip link del lan0 2>/dev/null; ip link add lan0 type veth peer name eth0 netns dinhtuyen; ip addr add 10.70.1.10/24 dev lan0; ip link set lan0 up; ip route add 10.70.2.0/24 via 10.70.1.1; ip -n dinhtuyen addr add 10.70.1.1/24 dev eth0; ip -n dinhtuyen link set eth0 up
+ip -n dinhtuyen link add eth1 type veth peer name eth0 netns thanhtoan; ip -n dinhtuyen addr add 10.70.2.1/24 dev eth1; ip -n dinhtuyen link set eth1 up; ip -n thanhtoan addr add 10.70.2.20/24 dev eth0; ip -n thanhtoan link set eth0 up; ip netns exec dinhtuyen sysctl -qw net.ipv4.ip_forward=1; systemd-run -q --collect --unit=tt-gia ip netns exec thanhtoan ncat -lk 8443 -c 'echo ok'
+=kiem Chỉ ra máy gây mất gói
+grep -Eqix ' *thanhtoan *' $U/may-loi.txt 2>/dev/null || loi "~/may-loi.txt chưa có hoặc chưa đúng."
+=kiem Đường về đã được sửa
+ping -c1 -W3 10.70.2.20 >/dev/null 2>&1 || loi "Ping 10.70.2.20 vẫn không có trả lời."; nc -zw3 10.70.2.20 8443 || loi "Chưa kết nối được cổng 8443."
+=kiem File bắt gói có cả hai chiều
+f=$U/goi.pcap; [[ -s $f ]] || loi "Chưa có ~/goi.pcap."; o="$(tcpdump -nr $f 2>/dev/null)"; grep -q '10.70.1.10.* > 10.70.2.20' <<< "$o" || loi "File không có gói gửi tới 10.70.2.20."; grep -q '10.70.2.20.* > 10.70.1.10' <<< "$o" || loi "File chưa có gói trả lời từ 10.70.2.20."
+=giai
+ping -c 2 -W 1 10.70.2.20
+ping 10.70.2.20 > /dev/null &
+sudo ip netns exec dinhtuyen timeout 10 tcpdump -i eth1 -n -c 2 icmp
+sudo ip netns exec thanhtoan ip route
+echo thanhtoan > ~/may-loi.txt
+sudo ip netns exec thanhtoan ip route add 10.70.1.0/24 via 10.70.2.1
+sudo timeout 20 tcpdump -i lan0 -n -c 6 -w /tmp/goi.pcap host 10.70.2.20
+cp /tmp/goi.pcap ~/goi.pcap
+kill %1
+nc -zv 10.70.2.20 8443
+=== 205.3
+~ Sau một đêm nâng cấp vội, may01 không mở được trang nội bộ web.noi-bo. Người trực đêm đã sửa nhiều chỗ nên có năm lỗi cùng lúc. Bạn lần theo từng lớp và ghi lại nguyên nhân từng lỗi.
+? Trang cần mở là `http://web.noi-bo`, máy chủ web ở `10.80.0.20`.
+? Cấu hình đúng của may01: card `lan0`, IP `10.80.0.10/24`, tên `web.noi-bo` nằm trong `/etc/hosts`.
+? Ghi mỗi lỗi một dòng vào `~/5-loi.txt`, cần đủ 5 dòng.
+# Lớp liên kết
+Card có bật không, MTU có bình thường không? MTU của mạng thường là 1500.
+$ ip link show lan0
+# Lớp mạng
+Địa chỉ và mặt nạ có đúng không, có tuyến lạ nào không? `ip route get` cho biết đường đi thật.
+$ ip addr show lan0
+$ ip route
+$ ip route get 10.80.0.20
+# Lọc gói
+Tường lửa có thể chặn gói đi ra. Xem số gói khớp ở cột đầu để biết quy tắc nào đang hoạt động.
+$ sudo iptables -L -n -v
+# Tên miền
+Thử bằng IP trước, được rồi mới thử bằng tên. Có thể tên trỏ sai địa chỉ.
+$ curl -m 5 http://10.80.0.20
+$ getent hosts web.noi-bo
+# Ghi lại
+Ví dụ một dòng: `Card lan0 bị tắt`. Danh sách này giúp lần sau không lặp lại lỗi cũ.
+> Năm chỗ cần xem: trạng thái card, MTU, mặt nạ mạng, quy tắc iptables, /etc/hosts.
+> Mặt nạ sai thì xóa địa chỉ cũ bằng ip addr del rồi thêm lại.
+! Xóa hết quy tắc bằng `iptables -F` khi chính sách mặc định là DROP sẽ khóa luôn kết nối SSH của bạn.
+! Sửa nhiều chỗ cùng lúc thì không biết chỗ nào là nguyên nhân. Sửa một chỗ, thử lại, rồi mới sang chỗ khác.
+=chuan-bi
+ip netns add web; ip -n web link set lo up; ip link del lan0 2>/dev/null; ip link add lan0 type veth peer name eth0 netns web; ip -n web addr add 10.80.0.20/24 dev eth0; ip -n web link set eth0 up; mkdir -p /srv/nb; echo 'Trang noi bo' > /srv/nb/index.html; systemd-run -q --collect --unit=web-nb ip netns exec web python3 -m http.server 80 -d /srv/nb
+ip addr add 10.80.0.10/29 dev lan0; ip link set lan0 mtu 600; ip link set lan0 down; iptables -I OUTPUT -p tcp --dport 80 -j DROP; sed -i '/noi-bo/d' /etc/hosts; echo '10.80.0.200 web.noi-bo' >> /etc/hosts
+=kiem Card bật, MTU 1500, đúng mặt nạ
+o="$(ip -o link show lan0)"; [[ $o == *'state UP'* ]] || loi "lan0 đang tắt."; [[ $o == *'mtu 1500'* ]] || loi "lan0 có $(grep -o 'mtu [0-9]*' <<< "$o")."; ip -4 -br addr show lan0 | grep -q '10.80.0.10/24' || loi "Địa chỉ của lan0 là $(ip -4 -br addr show lan0 | awk '{print $3}')."
+=kiem Không còn bị tường lửa chặn
+! iptables -S OUTPUT | grep -Eq 'dport 80 .*(DROP|REJECT)' || loi "iptables vẫn chặn cổng 80 chiều ra."
+=kiem Mở được http://web.noi-bo
+[[ $(getent hosts web.noi-bo) == 10.80.0.20* ]] || loi "web.noi-bo đang trỏ tới $(getent hosts web.noi-bo | awk '{print $1}')."; curl -s -m 8 http://web.noi-bo | grep -q 'Trang noi bo' || loi "Chưa mở được trang."
+=kiem Ghi lại đủ 5 nguyên nhân
+n=$(grep -c '[^[:space:]]' $U/5-loi.txt 2>/dev/null); [[ ${n:-0} -ge 5 ]] || loi "~/5-loi.txt có ${n:-0}/5 dòng."
+=giai
+ip link show lan0
+ip addr show lan0
+sudo iptables -L OUTPUT -n -v
+getent hosts web.noi-bo
+sudo ip link set lan0 mtu 1500 up
+sudo ip addr del 10.80.0.10/29 dev lan0
+sudo ip addr add 10.80.0.10/24 dev lan0
+sudo iptables -D OUTPUT -p tcp --dport 80 -j DROP
+sudo sed -i 's/^10.80.0.200 web.noi-bo/10.80.0.20 web.noi-bo/' /etc/hosts
+cat > ~/5-loi.txt <<'X'
+Card lan0 bị tắt
+MTU của lan0 là 600 thay vì 1500
+Mặt nạ mạng /29 nên không thấy máy 10.80.0.20
+iptables chặn cổng 80 chiều ra
+/etc/hosts trỏ web.noi-bo tới sai địa chỉ
+X
+sleep 2
+curl -m 8 http://web.noi-bo
+=== 206.1
+~ Công cụ dem-dong mà đội dùng hằng ngày bị tràn bộ nhớ khi gặp dòng quá dài. Tác giả đã gửi bản vá nhưng bản phân phối chưa cập nhật gói. Bạn tự biên dịch từ mã nguồn.
+? Mã nguồn: `~/nguon/dem-dong-1.0.tar.gz`. Bản vá: `~/nguon/sua-tran.patch`.
+? Cài vào `/usr/local`, không đụng tới chương trình do gói quản lý.
+# Giải nén và đọc hướng dẫn
+Mã nguồn thường có `README` hoặc `INSTALL`. Nhiều dự án kèm mã băm hoặc chữ ký để kiểm tra trước khi dùng.
+$ cd ~/nguon
+$ tar -xzf ten.tar.gz
+$ less ten/README
+# Áp bản vá
+File `.patch` ghi phần khác nhau giữa hai bản. `-p1` bỏ một cấp thư mục đầu trong đường dẫn. `--dry-run` chạy thử không thay đổi gì.
+$ cd ten
+$ patch -p1 --dry-run < ../ten.patch
+$ patch -p1 < ../ten.patch
+# Cấu hình, biên dịch, cài
+`./configure` kiểm tra máy và tạo `Makefile`, `--prefix` chọn nơi cài. `make` biên dịch, không cần root. Chỉ `make install` mới cần `sudo`.
+$ ./configure --prefix=/usr/local
+$ make
+$ sudo make install
+# Kiểm tra
+`type` cho biết đang chạy bản nào. Bản đã vá có phiên bản 1.0.1.
+$ type dem-dong
+$ dem-dong --version
+> Thiếu bước vá thì chương trình vẫn biên dịch được nhưng báo phiên bản 1.0.
+> Nếu đã biên dịch trước khi vá, chạy make clean rồi make lại.
+! Chạy `./configure` và `make` bằng root là cho mã lạ toàn quyền trên máy.
+! Chương trình tự cài không được `apt` cập nhật. Hãy ghi lại để tự theo dõi bản vá sau này.
+=chuan-bi
+mkdir -p $U/nguon /tmp/n/dem-dong-1.0; cd /tmp/n; cat > dem-dong-1.0/dem-dong.c <<'X'
+#include <stdio.h>
+#include <string.h>
+#define PHIEN_BAN "1.0"
+int main(int c, char **v) {
+  char dong[64];
+  int n = 0;
+  if (c > 1 && !strcmp(v[1], "--version")) { puts("dem-dong " PHIEN_BAN); return 0; }
+  while (scanf("%[^\n]", dong) != EOF) { getchar(); n++; }
+  printf("%d\n", n);
+  return 0;
+}
+X
+printf '#!/bin/sh\nprefix=/usr/local\nfor i; do case $i in --prefix=*) prefix=${i#--prefix=};; esac; done\ncommand -v gcc >/dev/null || { echo "Thieu gcc"; exit 1; }\necho "Kiem tra gcc... co"\nprintf "PREFIX=%%s\\n" "$prefix" > Makefile\ncat Makefile.in >> Makefile\necho "Da tao Makefile, cai vao $prefix"\n' > dem-dong-1.0/configure; chmod 755 dem-dong-1.0/configure
+printf 'dem-dong: dem-dong.c\n\tgcc -O1 -w -o dem-dong dem-dong.c\ninstall: dem-dong\n\tinstall -D -m 755 dem-dong $(PREFIX)/bin/dem-dong\nclean:\n\trm -f dem-dong\n' > dem-dong-1.0/Makefile.in; echo 'Cai dat: ./configure && make && sudo make install' > dem-dong-1.0/README; tar -czf $U/nguon/dem-dong-1.0.tar.gz dem-dong-1.0
+cp -r dem-dong-1.0 b; sed -i 's/"1.0"/"1.0.1"/; s/char dong\[64\];/int k, co = 0;/; s/while (scanf.*/while ((k = getchar()) != EOF) { co = 1; if (k == 10) { n++; co = 0; } }\n  n += co;/' b/dem-dong.c; diff -ru dem-dong-1.0 b > $U/nguon/sua-tran.patch; cd /; rm -rf /tmp/n; rm -f /usr/local/bin/dem-dong; chown -R hocvien: $U/nguon
+=kiem Bản vá áp thành công
+f=$(find $U/nguon -name dem-dong.c | head -1); [[ -n $f ]] || loi "Chưa giải nén mã nguồn trong ~/nguon."; grep -q '"1.0.1"' $f || loi "Mã nguồn chưa được vá."
+=kiem Cài vào /usr/local
+[[ -x /usr/local/bin/dem-dong ]] || loi "Chưa có /usr/local/bin/dem-dong."
+=kiem Chạy đúng phiên bản, không còn lỗi tràn
+[[ $(/usr/local/bin/dem-dong --version 2>/dev/null) == 'dem-dong 1.0.1' ]] || loi "Chương trình đang báo: $(/usr/local/bin/dem-dong --version 2>&1)"; [[ $( { head -c 5000 /dev/zero | tr '\0' a; echo; echo b; } | /usr/local/bin/dem-dong 2>&1) == 2 ]] || loi "Dòng dài vẫn làm chương trình chạy sai."
+=giai
+cd ~/nguon
+tar -xzf dem-dong-1.0.tar.gz
+cd dem-dong-1.0
+cat README
+patch -p1 --dry-run < ../sua-tran.patch
+patch -p1 < ../sua-tran.patch
+./configure --prefix=/usr/local
+make
+sudo make install
+hash -r
+dem-dong --version
+cd ~
+=== 206.2
+~ Máy chủ hồ sơ sao lưu toàn bộ mỗi đêm, mất 6 tiếng và tốn rất nhiều ổ. Bạn chuyển sang sao lưu tăng dần bằng rsync: mỗi ngày có một thư mục đầy đủ để khôi phục, nhưng file không đổi chỉ tốn chỗ một lần.
+? Dữ liệu nằm ở `/srv/ho-so`. Bản của hôm qua đã có ở `/srv/sao-luu/2026-12-29`.
+? Cần tạo bản hôm nay ở `/srv/sao-luu/2026-12-30`.
+? File `/srv/ho-so/hop-dong.txt` bị sửa sai hôm nay, cần khôi phục bản của hôm qua.
+# Ba kiểu sao lưu
+Toàn phần chép hết. Tăng dần chép phần đổi kể từ lần sao lưu gần nhất. Sai biệt chép phần đổi kể từ lần toàn phần. Các phần mềm lớn như Amanda, Bacula, Bareos quản lý việc này cho nhiều máy.
+# rsync cơ bản
+`-a` giữ quyền, chủ sở hữu, thời gian và liên kết. `--delete` xóa ở đích những gì nguồn không còn. Dấu `/` ở cuối nguồn nghĩa là chép nội dung bên trong. `-n` chạy thử.
+$ sudo rsync -a -n -v /nguon/ /dich/
+# Dùng liên kết cứng cho file không đổi
+`--link-dest` so với bản cũ. File giống hệt thì tạo liên kết cứng thay vì chép lại, nên mỗi thư mục trông như bản đầy đủ. Dùng đường dẫn tuyệt đối.
+$ sudo rsync -a --delete --link-dest=/ban/hom-qua /nguon/ /ban/hom-nay/
+$ sudo du -sh /srv/sao-luu/*
+# Khôi phục và kiểm tra
+Chép file từ bản hôm qua về, giữ nguyên quyền bằng `cp -p` hoặc `rsync -a`. Sao lưu qua mạng thì viết đích dạng `nguoi-dung@may:/duong/dan`.
+$ sudo cp -p /srv/sao-luu/NGAY/ten-file /srv/ho-so/
+> sudo rsync -a --delete --link-dest=/srv/sao-luu/2026-12-29 /srv/ho-so/ /srv/sao-luu/2026-12-30/
+> Hãy sao lưu trước, khôi phục hop-dong.txt sau.
+! Quên dấu `/` cuối `/srv/ho-so/` thì bản sao nằm trong thư mục con `ho-so`.
+! Sửa trực tiếp file trong bản sao lưu sẽ đổi luôn mọi ngày, vì chúng chung một inode.
+=chuan-bi
+mkdir -p /srv/ho-so/2025 /srv/sao-luu; cd /srv/ho-so; echo 'gia tri 500 trieu' > hop-dong.txt; for i in $(seq 30); do head -c 20000 /dev/urandom > 2025/hs-$i.pdf; done; echo 'bo di' > cu.txt; chmod 640 hop-dong.txt; chown www-data:adm hop-dong.txt; touch -d '2026-12-28 09:00' hop-dong.txt cu.txt 2025/*; rm -rf /srv/sao-luu/2026-12-*; rsync -a /srv/ho-so/ /srv/sao-luu/2026-12-29/
+echo 'gia tri 5 trieu' > hop-dong.txt; chown www-data:adm hop-dong.txt; chmod 640 hop-dong.txt; echo 'moi' > moi.txt; rm cu.txt
+=kiem Có bản sao lưu hôm nay đầy đủ
+d=/srv/sao-luu/2026-12-30; [[ -d $d ]] || loi "Chưa có $d."; [[ -f $d/moi.txt && $(ls $d/2025 2>/dev/null | wc -l) == 30 ]] || loi "Bản hôm nay thiếu file, hoặc nằm sai cấp thư mục."; [[ ! -e $d/cu.txt ]] || loi "cu.txt đã bị xóa ở nguồn nhưng còn trong bản hôm nay."
+=kiem File không đổi dùng chung chỗ với hôm qua
+[[ /srv/sao-luu/2026-12-29/2025/hs-1.pdf -ef /srv/sao-luu/2026-12-30/2025/hs-1.pdf ]] || loi "hs-1.pdf bị chép lại toàn bộ. Hãy dùng --link-dest."
+=kiem Khôi phục đúng file của hôm qua
+grep -q '500 trieu' /srv/ho-so/hop-dong.txt || loi "hop-dong.txt vẫn là nội dung sai."; [[ $(stat -c '%a %U:%G' /srv/ho-so/hop-dong.txt) == '640 www-data:adm' ]] || loi "Quyền hoặc chủ sở hữu bị đổi: $(stat -c '%a %U:%G' /srv/ho-so/hop-dong.txt)."
+=giai
+sudo rsync -a --delete --link-dest=/srv/sao-luu/2026-12-29 /srv/ho-so/ /srv/sao-luu/2026-12-30/
+sudo ls -li /srv/sao-luu/2026-12-29/2025/hs-1.pdf /srv/sao-luu/2026-12-30/2025/hs-1.pdf
+sudo du -sh /srv/sao-luu/*
+sudo rsync -a /srv/sao-luu/2026-12-29/hop-dong.txt /srv/ho-so/hop-dong.txt
+sudo cat /srv/ho-so/hop-dong.txt
+=== 206.3
+~ Tối thứ bảy máy chủ sẽ tắt hai tiếng để thay ổ. Lần trước có người mất việc đang làm vì không ai báo. Bạn cần báo trước qua nhiều kênh, và thêm cảnh báo truy cập theo yêu cầu của phòng pháp chế.
+? Lịch bảo trì: 22:00 tới 24:00 ngày 02/01/2027.
+? Cảnh báo truy cập phải hiện trước khi gõ mật khẩu, cả ở màn hình máy và qua SSH.
+# Ba file thông báo
+`/etc/issue` hiện trước khi đăng nhập tại máy. `/etc/issue.net` dùng cho đăng nhập qua mạng. `/etc/motd` hiện sau khi đăng nhập thành công.
+$ cat /etc/issue
+$ cat /etc/motd
+# Viết lịch bảo trì
+Ghi vào `/etc/motd` câu có ngày `02/01/2027` và giờ `22:00`.
+$ sudo nano /etc/motd
+# Cảnh báo trước khi đăng nhập
+Ghi cùng một câu cảnh báo có chữ `giám sát` vào `/etc/issue` và `/etc/issue.net`. SSH chỉ hiện nội dung này khi có dòng `Banner` trong cấu hình.
+$ echo 'Banner /etc/issue.net' | sudo tee /etc/ssh/sshd_config.d/banner.conf
+$ sudo sshd -t && sudo systemctl restart ssh
+# Nhắn cho người đang làm việc
+`wall` gửi tới mọi terminal đang mở. `who` xem ai đang đăng nhập. `write` nhắn cho một người.
+$ who
+$ wall "May chu tat luc 22:00"
+> sshd -t không in gì nghĩa là cấu hình đúng.
+> Thử xem lời cảnh báo: ssh -o PreferredAuthentications=none localhost
+! Đừng ghi phiên bản hệ điều hành trong lời chào trước đăng nhập, vì nó giúp kẻ tấn công chọn lỗ hổng.
+! `/etc/motd` cũ không ai xóa thì sau vài tuần không ai đọc nữa. Đặt lịch xóa sau khi bảo trì.
+=chuan-bi
+echo 'Debian GNU/Linux 12 \n \l' > /etc/issue; echo 'Debian GNU/Linux 12' > /etc/issue.net; : > /etc/motd; rm -f /etc/ssh/sshd_config.d/*; mkdir -p /run/sshd; systemctl start ssh
+=kiem /etc/motd có lịch bảo trì
+grep -q '02/01/2027' /etc/motd && grep -q '22:00' /etc/motd || loi "/etc/motd chưa có đủ ngày 02/01/2027 và giờ 22:00."
+=kiem /etc/issue và /etc/issue.net có cảnh báo
+for f in /etc/issue /etc/issue.net; do grep -qi 'giám sát' $f || loi "$f chưa có câu cảnh báo chứa chữ giám sát."; ! grep -q 'GNU/Linux 12' $f || loi "$f vẫn để lộ phiên bản hệ điều hành."; done
+=kiem SSH hiện cảnh báo trước khi đăng nhập
+cho "ss -tln | grep -q ':22 '" 20; o="$(ssh -o PreferredAuthentications=none -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 localhost 2>&1)"; grep -qi 'giám sát' <<< "$o" || loi "Kết nối SSH thử chưa thấy câu cảnh báo."
+=giai
+echo 'Bảo trì: máy chủ tắt từ 22:00 tới 24:00 ngày 02/01/2027. Hãy lưu công việc trước giờ này.' | sudo tee /etc/motd
+echo 'Hệ thống nội bộ. Mọi truy cập đều được giám sát và ghi lại.' | sudo tee /etc/issue /etc/issue.net
+echo 'Banner /etc/issue.net' | sudo tee /etc/ssh/sshd_config.d/banner.conf
+sudo sshd -t && sudo systemctl restart ssh
+wall "Máy chủ tắt lúc 22:00 ngày 02/01/2027 để bảo trì."

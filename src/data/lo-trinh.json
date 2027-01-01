@@ -14,23 +14,57 @@
             "t": "Bạn đang ở đâu?",
             "w": 0,
             "e": "S",
-            "k": ["Cây thư mục và đường dẫn", "Đường dẫn tuyệt đối và tương đối", "Thư mục nhà"],
-            "m": ["pwd", "ls", "cd"],
+            "k": [
+              "Cây thư mục và đường dẫn",
+              "Đường dẫn tuyệt đối và tương đối",
+              "Thư mục nhà"
+            ],
+            "m": [
+              "pwd",
+              "ls",
+              "cd"
+            ],
             "lt": "Tìm đường về thư mục dự án",
-            "ck": ["Đứng đúng trong /srv/du-an", "Tạo được file da-den.txt tại đó"]
+            "ck": [
+              "Đứng đúng trong /srv/du-an",
+              "Tạo được file da-den.txt tại đó"
+            ],
+            "th": "Bạn vừa vào làm và được cấp tài khoản trên máy chủ may01. Trưởng nhóm nhắn: \"Mã nguồn dự án nằm trong /srv/du-an. Em vào đó, tạo giúp anh file da-den.txt để anh biết em vào được máy.\"",
+            "b": [
+              "Xem mình đang đứng ở đâu",
+              "Xem từ gốc xuống",
+              "Di chuyển bằng đường dẫn tuyệt đối và tương đối",
+              "Vào thư mục dự án và tạo file"
+            ]
           },
           {
             "c": "K2",
             "t": "Dọn thư mục bừa bộn",
             "w": 0,
             "e": "S",
-            "k": ["Tạo, chép, chuyển và xóa file", "Ký tự đại diện *", "Xóa an toàn"],
-            "m": ["mkdir", "cp", "mv", "rm"],
+            "k": [
+              "Tạo, chép, chuyển và xóa file",
+              "Ký tự đại diện *",
+              "Xóa an toàn"
+            ],
+            "m": [
+              "mkdir",
+              "cp",
+              "mv",
+              "rm"
+            ],
             "lt": "Sắp xếp thư mục Tải xuống",
             "ck": [
               "Ảnh nằm trong thư mục anh",
               "Tài liệu nằm trong thư mục tai-lieu",
               "File rác .tmp đã bị xóa"
+            ],
+            "th": "Thư mục tai-xuong của bạn có hơn 20 file lẫn lộn: ảnh, tài liệu và file tạm trình duyệt để lại. Bạn cần sắp xếp lại mà không làm mất file nào quan trọng.",
+            "b": [
+              "Xem có những gì",
+              "Tạo hai thư mục",
+              "Chuyển file vào đúng chỗ",
+              "Xóa file rác"
             ]
           },
           {
@@ -38,20 +72,55 @@
             "t": "Đọc file dài",
             "w": 0,
             "e": "S",
-            "k": ["Xem từng trang", "Xem đầu và cuối file", "Theo dõi file đang ghi"],
-            "m": ["less", "head", "tail"],
+            "k": [
+              "Xem từng trang",
+              "Xem đầu và cuối file",
+              "Theo dõi file đang ghi"
+            ],
+            "m": [
+              "less",
+              "head",
+              "tail"
+            ],
             "lt": "Tìm dòng lỗi cuối cùng của ứng dụng",
-            "ck": ["Chép đúng 20 dòng cuối ra loi.txt", "Ghi được giờ xảy ra lỗi"]
+            "ck": [
+              "Chép đúng 20 dòng cuối ra loi.txt",
+              "Ghi được giờ xảy ra lỗi"
+            ],
+            "th": "Ứng dụng bán hàng vừa ngừng hoạt động. File log dài 5.000 dòng, mở bằng cat thì trôi hết màn hình. Lập trình viên cần 20 dòng cuối và giờ chính xác xảy ra lỗi.",
+            "b": [
+              "Đếm dòng trước khi mở",
+              "Xem từng trang",
+              "Xem phần đầu và phần cuối",
+              "Lưu kết quả vào file"
+            ]
           },
           {
             "c": "K4",
             "t": "Sửa file cấu hình",
             "w": 0,
             "e": "S",
-            "k": ["Mở, sửa và lưu file", "Sao lưu trước khi sửa"],
-            "m": ["nano", "vim", "cp"],
+            "k": [
+              "Mở, sửa và lưu file",
+              "Sao lưu trước khi sửa"
+            ],
+            "m": [
+              "nano",
+              "vim",
+              "cp"
+            ],
             "lt": "Đổi cổng của ứng dụng",
-            "ck": ["Cổng trong app.conf là 8080", "Có bản sao app.conf.bak"]
+            "ck": [
+              "Cổng trong app.conf là 8080",
+              "Có bản sao app.conf.bak"
+            ],
+            "th": "Ứng dụng nội bộ đang chạy ở cổng 3000, trùng với một phần mềm khác. Bạn cần đổi sang cổng 8080 trong file cấu hình. Quy định của đội là luôn giữ một bản sao trước khi sửa.",
+            "b": [
+              "Đọc file trước khi sửa",
+              "Sao lưu",
+              "Sửa bằng nano hoặc vim",
+              "Xem lại phần đã đổi"
+            ]
           }
         ]
       },
@@ -64,40 +133,105 @@
             "t": "Tìm file bị thất lạc",
             "w": 0,
             "e": "S",
-            "k": ["Tìm theo tên", "Tìm theo kích thước và ngày"],
-            "m": ["find"],
+            "k": [
+              "Tìm theo tên",
+              "Tìm theo kích thước và ngày"
+            ],
+            "m": [
+              "find"
+            ],
             "lt": "Tìm bản báo cáo bị mất",
-            "ck": ["Chép được báo cáo về thư mục nhà", "Liệt kê các file lớn hơn 50 MB"]
+            "ck": [
+              "Chép được báo cáo về thư mục nhà",
+              "Liệt kê các file lớn hơn 50 MB"
+            ],
+            "th": "Kế toán báo mất file báo cáo quý 4. Họ nhớ tên có chữ \"bao-cao-q4\" nhưng không nhớ để ở đâu trong /srv. Cùng lúc đó ổ đĩa gần đầy và sếp muốn biết những file nào đang chiếm nhiều chỗ.",
+            "b": [
+              "Tìm theo tên",
+              "Phân biệt các bản trùng tên",
+              "Chép về thư mục nhà",
+              "Tìm theo dung lượng"
+            ]
           },
           {
             "c": "K6",
             "t": "Tìm lỗi trong log",
             "w": 0,
             "e": "S",
-            "k": ["Lọc dòng bằng grep", "Nối lệnh bằng ống dẫn"],
-            "m": ["grep", "wc"],
+            "k": [
+              "Lọc dòng bằng grep",
+              "Nối lệnh bằng ống dẫn"
+            ],
+            "m": [
+              "grep",
+              "wc"
+            ],
             "lt": "Đếm lỗi trong ngày",
-            "ck": ["Lọc đúng các dòng ERROR", "Ghi đúng số lỗi vào ket-qua.txt"]
+            "ck": [
+              "Lọc đúng các dòng ERROR",
+              "Ghi đúng số lỗi vào ket-qua.txt"
+            ],
+            "th": "Khách phàn nàn không thanh toán được trong ngày 30/12. Quản lý hỏi một câu ngắn: \"Hôm đó có bao nhiêu lỗi?\" Log chứa dữ liệu của nhiều ngày và nhiều mức khác nhau.",
+            "b": [
+              "Lọc dòng bằng grep",
+              "Nối lệnh bằng ống dẫn",
+              "Lưu các dòng đã lọc",
+              "Đếm và ghi kết quả"
+            ]
           },
           {
             "c": "K7",
             "t": "Đếm IP truy cập nhiều nhất",
             "w": 0,
             "e": "S",
-            "k": ["Tách cột", "Sắp xếp và đếm trùng"],
-            "m": ["cut", "sort", "uniq", "awk"],
+            "k": [
+              "Tách cột",
+              "Sắp xếp và đếm trùng"
+            ],
+            "m": [
+              "cut",
+              "sort",
+              "uniq",
+              "awk"
+            ],
             "lt": "Tìm IP gọi website nhiều nhất",
-            "ck": ["Danh sách 5 IP đứng đầu", "Thứ tự giảm dần theo số lượt"]
+            "ck": [
+              "Danh sách 5 IP đứng đầu",
+              "Thứ tự giảm dần theo số lượt"
+            ],
+            "th": "Website chậm bất thường từ sáng. Bạn nghi có vài địa chỉ IP gọi liên tục. Hãy lập danh sách 5 IP truy cập nhiều nhất để đội mạng xử lý.",
+            "b": [
+              "Tách lấy cột IP",
+              "Gom các dòng giống nhau",
+              "Sắp xếp theo số lượt",
+              "Lấy 5 dòng đầu và lưu lại"
+            ]
           },
           {
             "c": "K8",
             "t": "Nén và sao lưu",
             "w": 0,
             "e": "S",
-            "k": ["Gói và nén thư mục", "Giải nén ra nơi khác"],
-            "m": ["tar", "gzip"],
+            "k": [
+              "Gói và nén thư mục",
+              "Giải nén ra nơi khác"
+            ],
+            "m": [
+              "tar",
+              "gzip"
+            ],
             "lt": "Sao lưu rồi khôi phục website",
-            "ck": ["File nén mở được", "Bản khôi phục giống hệt bản gốc"]
+            "ck": [
+              "File nén mở được",
+              "Bản khôi phục giống hệt bản gốc"
+            ],
+            "th": "Tối nay đội phát triển sẽ sửa website. Trước đó bạn phải sao lưu toàn bộ, và chứng minh bản sao lưu khôi phục được. Một bản sao lưu chưa từng mở thử thì chưa đáng tin.",
+            "b": [
+              "Gói và nén thư mục",
+              "Xem danh sách trong bản nén",
+              "Giải nén ra nơi khác",
+              "So sánh với bản gốc"
+            ]
           }
         ]
       },
@@ -110,13 +244,28 @@
             "t": "Website báo lỗi 403",
             "w": 0,
             "e": "S",
-            "k": ["Đọc quyền r, w, x", "Chủ sở hữu và nhóm", "Quyền x trên thư mục"],
-            "m": ["ls", "chmod", "chown"],
+            "k": [
+              "Đọc quyền r, w, x",
+              "Chủ sở hữu và nhóm",
+              "Quyền x trên thư mục"
+            ],
+            "m": [
+              "ls",
+              "chmod",
+              "chown"
+            ],
             "lt": "Website báo lỗi 403",
             "ck": [
               "www-data đọc được index.html",
               "www-data vào được thư mục images",
               "Người dùng khác không ghi được vào /srv/web"
+            ],
+            "th": "Đồng nghiệp vừa chép website mới lên máy chủ bằng tài khoản root. Từ lúc đó khách truy cập chỉ thấy lỗi 403 Forbidden. Bạn cần cho web server đọc được trang, nhưng không mở quyền quá rộng.",
+            "b": [
+              "Xác nhận lỗi",
+              "Đọc quyền",
+              "Đóng vai www-data để thử",
+              "Sửa quyền"
             ]
           },
           {
@@ -124,30 +273,81 @@
             "t": "Thêm người vào nhóm",
             "w": 0,
             "e": "S",
-            "k": ["Người dùng và nhóm", "Quyền sudo"],
-            "m": ["useradd", "usermod", "id"],
+            "k": [
+              "Người dùng và nhóm",
+              "Quyền sudo"
+            ],
+            "m": [
+              "useradd",
+              "usermod",
+              "id"
+            ],
             "lt": "Cấp quyền cho đồng nghiệp mới",
-            "ck": ["Tài khoản lan đã có", "lan thuộc nhóm dev", "Nhóm dev ghi được vào /srv/code"]
+            "ck": [
+              "Tài khoản lan đã có",
+              "lan thuộc nhóm dev",
+              "Nhóm dev ghi được vào /srv/code"
+            ],
+            "th": "Lan là lập trình viên mới của nhóm dev. Bạn cần tạo tài khoản, đưa Lan vào nhóm và để cả nhóm cùng sửa được mã nguồn trong /srv/code.",
+            "b": [
+              "Xem tài khoản và nhóm",
+              "Tạo tài khoản",
+              "Thêm vào nhóm",
+              "Cho nhóm ghi vào thư mục"
+            ]
           },
           {
             "c": "K11",
             "t": "Tiến trình chiếm CPU",
             "w": 0,
             "e": "S",
-            "k": ["Xem tiến trình", "Dừng nhẹ nhàng và buộc dừng"],
-            "m": ["ps", "top", "kill"],
+            "k": [
+              "Xem tiến trình",
+              "Dừng nhẹ nhàng và buộc dừng"
+            ],
+            "m": [
+              "ps",
+              "top",
+              "kill"
+            ],
             "lt": "Dừng script chạy loạn",
-            "ck": ["Tiến trình ngốn CPU đã dừng", "Website vẫn chạy"]
+            "ck": [
+              "Tiến trình ngốn CPU đã dừng",
+              "Website vẫn chạy"
+            ],
+            "th": "Máy chủ nóng lên và website phản hồi chậm. Một script thống kê do ai đó chạy từ hôm qua bị lặp vô tận. Bạn cần dừng đúng nó mà không làm ngừng website.",
+            "b": [
+              "Xem tổng quan",
+              "Lấy danh sách có sắp xếp",
+              "Nhìn kỹ trước khi dừng",
+              "Dừng nhẹ nhàng trước"
+            ]
           },
           {
             "c": "K12",
             "t": "Viết script sao lưu",
             "w": 0,
             "e": "S",
-            "k": ["Biến và điều kiện", "Mã thoát của lệnh"],
-            "m": ["bash", "test"],
+            "k": [
+              "Biến và điều kiện",
+              "Mã thoát của lệnh"
+            ],
+            "m": [
+              "bash",
+              "test"
+            ],
             "lt": "Script sao lưu đầu tiên",
-            "ck": ["Script tạo file nén có ngày trong tên", "Báo lỗi khi thư mục nguồn không tồn tại"]
+            "ck": [
+              "Script tạo file nén có ngày trong tên",
+              "Báo lỗi khi thư mục nguồn không tồn tại"
+            ],
+            "th": "Mỗi tối bạn đều gõ tay lệnh sao lưu, và có hôm gõ nhầm tên thư mục mà không biết. Hãy viết một script làm việc đó: bản nén có ngày trong tên, và báo lỗi rõ ràng khi thư mục nguồn không tồn tại.",
+            "b": [
+              "Khung của một script",
+              "Kiểm tra đầu vào",
+              "Lấy ngày và đặt tên file",
+              "Cho phép chạy rồi thử cả hai trường hợp"
+            ]
           }
         ]
       }
@@ -167,39 +367,88 @@
             "c": "101.1",
             "t": "Xem và cấu hình phần cứng",
             "w": 2,
-            "e": "V",
+            "e": "S",
             "k": [
               "Thông tin trong /proc, /sys và /dev",
               "Nạp và gỡ module kernel",
               "Thiết bị PCI, USB và ổ đĩa"
             ],
-            "m": ["lspci", "lsusb", "lsmod", "modprobe"],
+            "m": [
+              "lspci",
+              "lsusb",
+              "lsmod",
+              "modprobe"
+            ],
             "lt": "Card mạng không hoạt động",
             "ck": [
               "Xác định đúng thiết bị và module",
               "Module đã được nạp",
               "Module tự nạp sau khi khởi động lại"
+            ],
+            "th": "Sau khi một đồng nghiệp \"dọn dẹp\" cấu hình, máy may01 mất card mạng. Lệnh ip link chỉ còn thấy lo. Bạn cần tìm ra card đang gắn trong máy, driver của nó, và làm cho driver tự nạp trở lại sau mỗi lần khởi động.",
+            "b": [
+              "Liệt kê phần cứng",
+              "Tìm module phù hợp",
+              "Tìm lý do module không được nạp",
+              "Nạp module rồi cho tự nạp"
             ]
           },
           {
             "c": "101.2",
             "t": "Quá trình khởi động",
             "w": 3,
-            "e": "V",
-            "k": ["BIOS và UEFI", "Bootloader, kernel, initramfs, init", "Đọc log khởi động"],
-            "m": ["dmesg", "journalctl"],
+            "e": "S",
+            "k": [
+              "BIOS và UEFI",
+              "Bootloader, kernel, initramfs, init",
+              "Đọc log khởi động"
+            ],
+            "m": [
+              "dmesg",
+              "journalctl"
+            ],
             "lt": "Máy khởi động chậm bất thường",
-            "ck": ["Tìm ra dịch vụ gây chậm", "Thêm tham số kernel tạm thời", "Ghi lại lỗi từ log khởi động"]
+            "ck": [
+              "Tìm ra dịch vụ gây chậm",
+              "Dịch vụ đó không chạy ở lần khởi động sau",
+              "Lưu được lỗi từ log khởi động"
+            ],
+            "th": "Sau đợt cài phần mềm tuần trước, máy khởi động lâu hơn hẳn. Bạn cần chỉ ra dịch vụ gây chậm, tắt nó đi và gửi lại danh sách lỗi của lần khởi động này cho nhóm phát triển.",
+            "b": [
+              "Các chặng khởi động",
+              "Xem dịch vụ nào lâu nhất",
+              "Xem dịch vụ đó làm gì trước khi tắt",
+              "Đọc log của lần khởi động này"
+            ]
           },
           {
             "c": "101.3",
             "t": "Đổi target, tắt và khởi động lại",
             "w": 3,
-            "e": "V",
-            "k": ["Runlevel và systemd target", "Chế độ cứu hộ", "Báo trước cho người dùng"],
-            "m": ["systemctl", "shutdown", "wall"],
+            "e": "S",
+            "k": [
+              "Runlevel và systemd target",
+              "Chế độ cứu hộ",
+              "Báo trước cho người dùng"
+            ],
+            "m": [
+              "systemctl",
+              "shutdown",
+              "wall"
+            ],
             "lt": "Chuyển máy chủ sang chế độ không đồ họa",
-            "ck": ["Target mặc định là multi-user", "Lịch tắt máy có thông báo", "Hủy được lịch đã đặt"]
+            "ck": [
+              "Target mặc định là multi-user",
+              "Lịch tắt máy lúc 02:00 đã được hủy",
+              "Lịch mới lúc 23:30 có thông báo"
+            ],
+            "th": "Máy chủ web này được cài theo mẫu máy bàn nên mặc định mở chế độ đồ họa, tốn bộ nhớ mà không ai dùng. Ngoài ra, người trước đã hẹn tắt máy vào 02:00. Giờ đó trùng lúc sao lưu, bạn cần dời sang 23:30 và báo cho mọi người.",
+            "b": [
+              "Xem và đổi target mặc định",
+              "Chuyển ngay không cần khởi động lại",
+              "Hủy lịch tắt máy cũ",
+              "Hẹn lại và kèm lời nhắn"
+            ]
           }
         ]
       },
@@ -211,64 +460,170 @@
             "c": "102.1",
             "t": "Thiết kế bố cục ổ đĩa",
             "w": 2,
-            "e": "Q",
-            "k": ["Tách /var, /home và /boot", "Phân vùng EFI và swap", "Khi nào cần LVM"],
-            "m": ["lsblk", "df", "free"],
+            "e": "S",
+            "k": [
+              "Tách /var, /home và /boot",
+              "Phân vùng EFI và swap",
+              "Khi nào cần LVM"
+            ],
+            "m": [
+              "lsblk",
+              "df",
+              "free"
+            ],
             "lt": "Lên phương án ổ đĩa cho máy chủ web",
-            "ck": ["Có phân vùng EFI", "/var được tách riêng", "Dung lượng swap có lý do hợp lý"]
+            "ck": [
+              "Có phân vùng EFI khoảng 512 MB",
+              "/var được tách riêng, khoảng 8 GB",
+              "Có swap 2 GB và phần còn lại cho /"
+            ],
+            "th": "Bạn chuẩn bị ổ đĩa cho một máy chủ web mới dùng UEFI. Máy cũ từng ngừng hoạt động vì log trong /var làm đầy ổ gốc. Lần này /var phải nằm riêng, và máy cần có swap.",
+            "b": [
+              "Xác định đúng ổ",
+              "Vì sao tách ra",
+              "Tạo bảng GPT và các phân vùng",
+              "Đặt tên rồi kiểm tra"
+            ]
           },
           {
             "c": "102.2",
             "t": "Cài trình khởi động GRUB",
             "w": 2,
-            "e": "V",
-            "k": ["GRUB 2 và GRUB Legacy", "Sửa /etc/default/grub", "Sao lưu cách khởi động"],
-            "m": ["grub-install", "grub-mkconfig"],
+            "e": "S",
+            "k": [
+              "GRUB 2 và GRUB Legacy",
+              "Sửa /etc/default/grub",
+              "Sao lưu cách khởi động"
+            ],
+            "m": [
+              "grub-install",
+              "grub-mkconfig"
+            ],
             "lt": "Đổi thời gian chờ của menu GRUB",
-            "ck": ["Menu chờ 3 giây", "Cấu hình đã được tạo lại", "Máy khởi động bình thường"]
+            "ck": [
+              "Menu chờ 3 giây",
+              "Cấu hình đã được tạo lại",
+              "Cấu hình hợp lệ và có bản sao lưu"
+            ],
+            "th": "Kỹ thuật viên trực đêm than rằng menu GRUB hiện 5 giây, quá lâu mỗi lần khởi động. Đồng thời nhóm vận hành muốn thấy đầy đủ thông báo khởi động để tìm lỗi. Bạn cần sửa GRUB theo đúng quy trình và giữ đường lùi.",
+            "b": [
+              "Sao lưu",
+              "Sửa các biến",
+              "Tạo lại grub.cfg",
+              "Kiểm tra trước khi khởi động lại"
+            ]
           },
           {
             "c": "102.3",
             "t": "Quản lý thư viện dùng chung",
             "w": 1,
             "e": "S",
-            "k": ["Thư viện động và tĩnh", "Nơi hệ thống tìm thư viện"],
-            "m": ["ldd", "ldconfig"],
+            "k": [
+              "Thư viện động và tĩnh",
+              "Nơi hệ thống tìm thư viện"
+            ],
+            "m": [
+              "ldd",
+              "ldconfig"
+            ],
             "lt": "Ứng dụng báo thiếu file .so",
-            "ck": ["Tìm đúng thư viện bị thiếu", "Thêm đường dẫn vào ld.so.conf.d", "Ứng dụng chạy được"]
+            "ck": [
+              "Tìm đúng thư viện bị thiếu",
+              "Thêm đường dẫn vào ld.so.conf.d",
+              "Ứng dụng chạy được"
+            ],
+            "th": "Ứng dụng tính lương vừa được chép từ máy cũ sang. Chạy lên thì báo \"error while loading shared libraries\". Nhà cung cấp nói thư viện có sẵn trong gói, chỉ là hệ thống chưa biết tìm ở đâu.",
+            "b": [
+              "Đọc lỗi",
+              "Xem chương trình cần thư viện nào",
+              "Chỉ đường cho hệ thống",
+              "Cập nhật bộ nhớ đệm"
+            ]
           },
           {
             "c": "102.4",
             "t": "Quản lý gói trên Debian",
             "w": 3,
             "e": "S",
-            "k": ["Cài, nâng cấp và gỡ gói", "Kho phần mềm", "Tra gói chứa một file"],
-            "m": ["dpkg", "apt-get", "apt-cache"],
+            "k": [
+              "Cài, nâng cấp và gỡ gói",
+              "Kho phần mềm",
+              "Tra gói chứa một file"
+            ],
+            "m": [
+              "dpkg",
+              "apt-get",
+              "apt-cache"
+            ],
             "lt": "Sửa gói cài dở dang",
-            "ck": ["Không còn gói lỗi", "Cài được tree từ kho nội bộ", "Chỉ ra gói sở hữu /bin/ls"]
+            "ck": [
+              "Không còn gói lỗi",
+              "Cài được tree từ kho nội bộ",
+              "Chỉ ra gói sở hữu /bin/ls"
+            ],
+            "th": "Máy bị mất điện giữa lúc đang cài phần mềm. Từ đó mọi lệnh apt đều báo lỗi về một gói chưa cấu hình xong. Bạn cần sửa lại, rồi cài công cụ tree cho đồng nghiệp từ kho nội bộ.",
+            "b": [
+              "Xem tình trạng gói",
+              "Hoàn tất việc cấu hình",
+              "Cài từ kho",
+              "Tra gói chứa một file"
+            ]
           },
           {
             "c": "102.5",
             "t": "Quản lý gói RPM và YUM",
             "w": 3,
             "e": "S",
-            "k": ["Cài và truy vấn gói RPM", "Kho YUM và Zypper", "Kiểm tra gói bị thay đổi"],
-            "m": ["rpm", "yum", "rpm2cpio"],
+            "k": [
+              "Cài và truy vấn gói RPM",
+              "Kho YUM và Zypper",
+              "Kiểm tra gói bị thay đổi"
+            ],
+            "m": [
+              "rpm",
+              "yum",
+              "rpm2cpio"
+            ],
             "lt": "Kiểm tra file hệ thống bị sửa",
-            "ck": ["Tìm đúng file đã bị sửa", "Cài lại gói gốc", "Thêm được kho nội bộ"]
+            "ck": [
+              "Tìm đúng file đã bị sửa",
+              "Cài lại gói gốc",
+              "Thêm được kho nội bộ"
+            ],
+            "th": "Bộ phận an ninh nghi ngờ một file của gói cau-hinh-web đã bị sửa trên máy dùng RPM. Bạn cần tìm đúng file đó, cài lại bản gốc, rồi khai báo thêm kho nội bộ để cập nhật về sau.",
+            "b": [
+              "Truy vấn gói",
+              "So file với bản gốc",
+              "Khai báo kho",
+              "Cài lại gói"
+            ]
           },
           {
             "c": "102.6",
             "t": "Linux chạy trong máy ảo",
             "w": 1,
-            "e": "V",
-            "k": ["Máy ảo và container", "Driver cho máy khách", "cloud-init và khóa SSH riêng"],
-            "m": ["cloud-init", "systemd-detect-virt"],
+            "e": "S",
+            "k": [
+              "Máy ảo và container",
+              "Driver cho máy khách",
+              "cloud-init và khóa SSH riêng"
+            ],
+            "m": [
+              "cloud-init",
+              "systemd-detect-virt"
+            ],
             "lt": "Nhân bản máy ảo đúng cách",
             "ck": [
-              "Hai máy có machine-id khác nhau",
+              "machine-id khác máy gốc",
               "Khóa SSH máy chủ được tạo mới",
-              "Tên máy đặt bằng cloud-init"
+              "Tên máy khai báo bằng cloud-init"
+            ],
+            "th": "may01 là bản sao của một máy ảo khác. Vì được chép nguyên ổ đĩa nên hai máy trùng machine-id và trùng khóa SSH. Máy chủ DHCP cấp cùng một IP, còn kỹ thuật viên thì nhận cảnh báo lạ khi SSH. Bạn cần làm cho máy này có danh tính riêng.",
+            "b": [
+              "Máy ảo hay máy thật",
+              "Tạo machine-id mới",
+              "Tạo khóa SSH máy chủ mới",
+              "Đặt tên máy qua cloud-init"
             ]
           }
         ]
@@ -282,13 +637,30 @@
             "t": "Làm việc trên dòng lệnh",
             "w": 4,
             "e": "S",
-            "k": ["Biến môi trường và biến shell", "Trích dẫn trong lệnh", "Lịch sử lệnh và trợ giúp"],
-            "m": ["env", "export", "type", "history", "man"],
+            "k": [
+              "Biến môi trường và biến shell",
+              "Trích dẫn trong lệnh",
+              "Lịch sử lệnh và trợ giúp"
+            ],
+            "m": [
+              "env",
+              "export",
+              "type",
+              "history",
+              "man"
+            ],
             "lt": "Lệnh đúng nhưng chạy sai chương trình",
             "ck": [
-              "Tìm ra bản lệnh đang được gọi",
-              "PATH ưu tiên đúng thư mục",
+              "Shell mới gọi đúng deploy 2.0",
+              "PATH ưu tiên /opt/deploy/bin và giữ thư mục cũ",
               "Biến APP_ENV có trong tiến trình con"
+            ],
+            "th": "Nhóm phát triển đã cài bản deploy 2.0 vào /opt/deploy, nhưng gõ deploy thì máy vẫn chạy bản 1.0. Ngoài ra bản mới đòi biến APP_ENV mà không bao giờ nhận được, dù bạn đã đặt nó trên dòng lệnh.",
+            "b": [
+              "Xem shell đang gọi bản nào",
+              "Đọc PATH",
+              "Biến shell và biến môi trường",
+              "Ghi lại để dùng lâu dài"
             ]
           },
           {
@@ -296,43 +668,124 @@
             "t": "Xử lý văn bản bằng bộ lọc",
             "w": 2,
             "e": "S",
-            "k": ["Cắt, sắp xếp và đếm", "Thay thế bằng sed", "Mã băm để kiểm tra file"],
-            "m": ["cut", "sort", "uniq", "sed", "tr", "sha256sum"],
+            "k": [
+              "Cắt, sắp xếp và đếm",
+              "Thay thế bằng sed",
+              "Mã băm để kiểm tra file"
+            ],
+            "m": [
+              "cut",
+              "sort",
+              "uniq",
+              "sed",
+              "tr",
+              "sha256sum"
+            ],
             "lt": "Làm sạch danh sách khách hàng",
-            "ck": ["Không còn dòng trùng", "Email viết thường hết", "Mã băm khớp file mẫu"]
+            "ck": [
+              "Email viết thường, không khoảng trắng",
+              "Không còn dòng trùng, đúng tên miền mới",
+              "Mã băm khớp với file"
+            ],
+            "th": "Phòng kinh doanh gửi danh sách khách hàng gộp từ ba chi nhánh. Nhiều email bị trùng vì chỗ viết hoa chỗ viết thường, dòng nào cũng có khoảng trắng thừa. Hệ thống gửi thư chỉ nhận file sạch, mỗi dòng một email.",
+            "b": [
+              "Lấy đúng cột",
+              "Chuẩn hóa chữ",
+              "Thay thế bằng sed",
+              "Bỏ trùng và tạo mã băm"
+            ]
           },
           {
             "c": "103.3",
             "t": "Quản lý file cơ bản",
             "w": 4,
             "e": "S",
-            "k": ["Chép, chuyển và xóa đệ quy", "Tìm rồi xử lý bằng find", "Lưu trữ và nén"],
-            "m": ["find", "tar", "cpio", "dd", "xz"],
+            "k": [
+              "Chép, chuyển và xóa đệ quy",
+              "Tìm rồi xử lý bằng find",
+              "Lưu trữ và nén"
+            ],
+            "m": [
+              "find",
+              "tar",
+              "cpio",
+              "dd",
+              "xz"
+            ],
             "lt": "Dọn log cũ, giữ bản nén",
-            "ck": ["Log cũ hơn 7 ngày đã nén bằng xz", "Bản gốc đã xóa", "File nén mở được"]
+            "ck": [
+              "Log cũ hơn 7 ngày đã nén, bản gốc đã xóa",
+              "File nén mở được",
+              "Log trong 7 ngày gần nhất còn nguyên",
+              "Có bản sao cpio của /srv/cau-hinh"
+            ],
+            "th": "Thư mục log của ứng dụng chiếm gần hết ổ đĩa. Quy định là giữ nguyên log trong 7 ngày gần nhất, log cũ hơn phải nén bằng xz rồi xóa bản gốc. Ngoài ra bạn cần một bản sao cả cây cấu hình theo định dạng cpio cho máy cũ.",
+            "b": [
+              "Tìm theo tuổi của file",
+              "Xử lý từng file tìm được",
+              "Kiểm tra file nén",
+              "Sao lưu bằng cpio"
+            ]
           },
           {
             "c": "103.4",
             "t": "Luồng, ống dẫn và chuyển hướng",
             "w": 4,
             "e": "S",
-            "k": ["stdin, stdout và stderr", "Ghi đè và ghi nối", "Biến kết quả thành tham số"],
-            "m": ["tee", "xargs"],
+            "k": [
+              "stdin, stdout và stderr",
+              "Ghi đè và ghi nối",
+              "Biến kết quả thành tham số"
+            ],
+            "m": [
+              "tee",
+              "xargs"
+            ],
             "lt": "Tách kết quả và lỗi ra hai file",
-            "ck": ["stdout nằm trong ok.log", "stderr nằm trong loi.log", "Vừa hiện màn hình vừa ghi file"]
+            "ck": [
+              "stdout nằm trong ok.log",
+              "stderr nằm trong loi.log",
+              "tat-ca.log có đủ cả hai loại",
+              "Các đơn lỗi đã được tải lại"
+            ],
+            "th": "Script kiểm tra đơn hàng in kết quả lẫn lỗi ra màn hình, trộn vào nhau. Bạn cần lưu riêng hai loại, đồng thời vẫn theo dõi được khi nó chạy. Sau đó tải lại hàng loạt các đơn bị lỗi.",
+            "b": [
+              "Ba luồng chuẩn",
+              "Tách hai file",
+              "Vừa xem vừa ghi",
+              "Biến kết quả thành tham số"
+            ]
           },
           {
             "c": "103.5",
             "t": "Tạo, theo dõi và dừng tiến trình",
             "w": 4,
             "e": "S",
-            "k": ["Chạy nền và chạy trước", "Các tín hiệu", "Giữ phiên khi mất kết nối"],
-            "m": ["jobs", "bg", "fg", "nohup", "pkill", "tmux"],
+            "k": [
+              "Chạy nền và chạy trước",
+              "Các tín hiệu",
+              "Giữ phiên khi mất kết nối"
+            ],
+            "m": [
+              "jobs",
+              "bg",
+              "fg",
+              "nohup",
+              "pkill",
+              "tmux"
+            ],
             "lt": "Giữ tác vụ chạy sau khi thoát",
             "ck": [
-              "Tác vụ sống sau khi đăng xuất",
-              "Dừng bằng SIGTERM, không dùng SIGKILL",
+              "Tác vụ sống được sau khi đăng xuất",
+              "Bản cũ đã dừng bằng SIGTERM",
               "Có phiên tmux tên deploy"
+            ],
+            "th": "Bạn phải chạy một tác vụ đồng bộ kéo dài nhiều giờ qua SSH. Lần trước mạng rớt là tác vụ chết theo. Ngoài ra, một bản đồng bộ cũ vẫn đang chạy và cần dừng đúng cách để nó kịp ghi lại trạng thái.",
+            "b": [
+              "Chạy nền và chạy trước",
+              "Sống sót khi mất kết nối",
+              "Dùng tmux cho phiên làm việc dài",
+              "Dừng đúng cách"
             ]
           },
           {
@@ -340,30 +793,86 @@
             "t": "Độ ưu tiên của tiến trình",
             "w": 2,
             "e": "S",
-            "k": ["Giá trị nice", "Đổi ưu tiên khi đang chạy"],
-            "m": ["nice", "renice", "ps"],
+            "k": [
+              "Giá trị nice",
+              "Đổi ưu tiên khi đang chạy"
+            ],
+            "m": [
+              "nice",
+              "renice",
+              "ps"
+            ],
             "lt": "Sao lưu không làm chậm website",
-            "ck": ["Sao lưu chạy với nice 15", "Đổi được ưu tiên tiến trình đang chạy"]
+            "ck": [
+              "Sao lưu chạy với nice 15",
+              "Tiến trình báo cáo đổi sang nice 10, không khởi động lại"
+            ],
+            "th": "Mỗi khi chạy sao lưu, website chậm hẳn vì hai bên tranh CPU. Bạn không muốn dừng sao lưu, chỉ cần nó nhường CPU cho website. Một tiến trình báo cáo đang chạy cũng cần giảm ưu tiên ngay, không được khởi động lại.",
+            "b": [
+              "Hiểu giá trị nice",
+              "Xem nice của tiến trình",
+              "Chạy một lệnh với nice cao",
+              "Đổi tiến trình đang chạy"
+            ]
           },
           {
             "c": "103.7",
             "t": "Tìm kiếm bằng biểu thức chính quy",
             "w": 3,
             "e": "S",
-            "k": ["Regex cơ bản và mở rộng", "Neo, lớp ký tự và lượng từ"],
-            "m": ["grep", "egrep", "fgrep", "sed"],
+            "k": [
+              "Regex cơ bản và mở rộng",
+              "Neo, lớp ký tự và lượng từ"
+            ],
+            "m": [
+              "grep",
+              "egrep",
+              "fgrep",
+              "sed"
+            ],
             "lt": "Lọc địa chỉ IP và email từ log",
-            "ck": ["Lọc đúng mọi IPv4", "Không bắt nhầm số phiên bản", "Che được email bằng sed"]
+            "ck": [
+              "Lọc đúng mọi địa chỉ IPv4",
+              "Không bắt nhầm số phiên bản",
+              "Che được mọi email"
+            ],
+            "th": "Đội an ninh cần danh sách mọi địa chỉ IPv4 xuất hiện trong log, nhưng log cũng chứa số phiên bản trông rất giống IP. Ngoài ra, trước khi gửi log cho đối tác, mọi email trong đó phải được che đi.",
+            "b": [
+              "Ký hiệu cơ bản",
+              "Biểu thức mở rộng",
+              "Chỉ lấy phần khớp",
+              "Che email bằng sed"
+            ]
           },
           {
             "c": "103.8",
             "t": "Sửa file bằng vi",
             "w": 3,
             "e": "S",
-            "k": ["Các chế độ của vi", "Di chuyển, chép và dán", "Tìm và thay thế"],
-            "m": ["vi", "vimtutor"],
+            "k": [
+              "Các chế độ của vi",
+              "Di chuyển, chép và dán",
+              "Tìm và thay thế"
+            ],
+            "m": [
+              "vi",
+              "vimtutor"
+            ],
             "lt": "Sửa cấu hình 300 dòng chỉ bằng vi",
-            "ck": ["Thay hết tên miền cũ", "Xóa khối cấu hình thừa", "EDITOR mặc định là vi"]
+            "ck": [
+              "Thay hết tên miền cũ",
+              "Xóa khối cấu hình thừa",
+              "Dòng cổng đã được bật",
+              "EDITOR mặc định là vi"
+            ],
+            "th": "Máy chủ cũ chỉ có vi, không có trình soạn thảo nào khác. Bạn phải sửa file cấu hình 300 dòng: đổi tên miền cũ, xóa một khối không còn dùng và bỏ chú thích ở dòng cổng.",
+            "b": [
+              "Ba chế độ của vi",
+              "Di chuyển và tìm",
+              "Thay thế toàn file",
+              "Xóa, chép và lưu",
+              "Đặt vi làm trình soạn thảo mặc định"
+            ]
           }
         ]
       },
@@ -375,44 +884,123 @@
             "c": "104.1",
             "t": "Tạo phân vùng và hệ thống file",
             "w": 2,
-            "e": "V",
-            "k": ["MBR và GPT", "ext4, XFS, VFAT và Btrfs", "Tạo swap"],
-            "m": ["fdisk", "gdisk", "mkfs", "mkswap"],
+            "e": "S",
+            "k": [
+              "MBR và GPT",
+              "ext4, XFS, VFAT và Btrfs",
+              "Tạo swap"
+            ],
+            "m": [
+              "fdisk",
+              "gdisk",
+              "mkfs",
+              "mkswap"
+            ],
             "lt": "Chuẩn bị ổ đĩa mới",
-            "ck": ["Ổ có bảng GPT", "Có một phân vùng ext4 và một XFS", "Swap đã tạo"]
+            "ck": [
+              "Ổ có bảng GPT và ba phân vùng",
+              "Phân vùng ext4 nhãn dulieu, khoảng 400 MB",
+              "Phân vùng XFS nhãn video, khoảng 500 MB",
+              "Swap đang hoạt động"
+            ],
+            "th": "Máy chủ lưu trữ được gắn thêm một ổ mới. Nhóm cơ sở dữ liệu muốn một phân vùng ext4, nhóm video muốn một phân vùng XFS, và máy cần thêm swap. Bạn chuẩn bị ổ từ đầu.",
+            "b": [
+              "Tìm ổ mới",
+              "Chia phân vùng kiểu GPT",
+              "Tạo hệ thống file",
+              "Tạo và bật swap"
+            ]
           },
           {
             "c": "104.2",
             "t": "Giữ hệ thống file khỏe mạnh",
             "w": 2,
             "e": "S",
-            "k": ["Dung lượng và inode", "Kiểm tra và sửa lỗi", "Chỉnh tham số ext4"],
-            "m": ["df", "du", "e2fsck", "tune2fs"],
+            "k": [
+              "Dung lượng và inode",
+              "Kiểm tra và sửa lỗi",
+              "Chỉnh tham số ext4"
+            ],
+            "m": [
+              "df",
+              "du",
+              "e2fsck",
+              "tune2fs"
+            ],
             "lt": "Ổ báo đầy dù còn dung lượng",
-            "ck": ["Tìm ra nguyên nhân hết inode", "Sửa được file ảnh ổ đĩa bị lỗi", "Đặt nhãn cho ổ"]
+            "ck": [
+              "/srv/cache ghi được trở lại",
+              "File ảnh ổ đĩa đã sửa lỗi",
+              "File ảnh có nhãn kho"
+            ],
+            "th": "Ứng dụng báo \"No space left on device\" khi ghi vào /srv/cache, trong khi df -h cho thấy ổ còn hơn một nửa. Cùng lúc đó, một file ảnh ổ đĩa sao lưu bị hỏng sau khi mất điện và không gắn lên được.",
+            "b": [
+              "So dung lượng và số inode",
+              "Tìm nơi có nhiều file nhất",
+              "Kiểm tra và sửa lỗi",
+              "Chỉnh tham số ext4"
+            ]
           },
           {
             "c": "104.3",
             "t": "Gắn và tháo ổ đĩa",
             "w": 3,
-            "e": "V",
-            "k": ["Gắn thủ công và tự động", "UUID và nhãn", "Tùy chọn gắn"],
-            "m": ["mount", "umount", "blkid", "lsblk"],
+            "e": "S",
+            "k": [
+              "Gắn thủ công và tự động",
+              "UUID và nhãn",
+              "Tùy chọn gắn"
+            ],
+            "m": [
+              "mount",
+              "umount",
+              "blkid",
+              "lsblk"
+            ],
             "lt": "Ổ dữ liệu mất sau khi khởi động lại",
-            "ck": ["fstab dùng UUID", "Ổ tự gắn vào /data", "mount -a không báo lỗi"]
+            "ck": [
+              "fstab dùng UUID và có noexec",
+              "Ổ đang gắn vào /data, dữ liệu còn nguyên",
+              "Tự gắn lại được từ fstab"
+            ],
+            "th": "Ổ dữ liệu của phòng thiết kế vẫn gắn tay mỗi lần máy khởi động lại. Tuần trước không ai nhớ gắn, và cả phòng ghi nhầm dữ liệu vào ổ hệ thống. Bạn cần cho ổ tự gắn vào /data.",
+            "b": [
+              "Xem UUID",
+              "Gắn thử bằng tay",
+              "Khai báo trong /etc/fstab",
+              "Thử trước khi khởi động lại"
+            ]
           },
           {
             "c": "104.5",
             "t": "Quyền và chủ sở hữu file",
             "w": 3,
             "e": "S",
-            "k": ["Quyền số và quyền chữ", "SUID, SGID và sticky bit", "umask"],
-            "m": ["chmod", "chown", "chgrp", "umask"],
-            "lt": "Website báo lỗi 403",
+            "k": [
+              "Quyền số và quyền chữ",
+              "SUID, SGID và sticky bit",
+              "umask"
+            ],
+            "m": [
+              "chmod",
+              "chown",
+              "chgrp",
+              "umask"
+            ],
+            "lt": "Thư mục dùng chung cho hai phòng",
             "ck": [
-              "www-data đọc được index.html",
-              "www-data vào được thư mục images",
-              "Người dùng khác không ghi được vào /srv/web"
+              "Nhóm bientap dùng chung được /srv/chung",
+              "Trong /srv/nop-bai chỉ chủ file xóa được file của mình",
+              "umask của hocvien là 002",
+              "Công cụ xem-hang-doi chạy bằng quyền nhóm hangdoi"
+            ],
+            "th": "Hai phòng thiết kế và nội dung dùng chung một thư mục. Hiện người này tạo file thì người kia không sửa được, và ai cũng xóa được file của nhau. Bạn cần đặt quyền cho đúng, chỉ bằng các quyền chuẩn của Linux.",
+            "b": [
+              "Ôn lại quyền số và quyền chữ",
+              "SGID trên thư mục",
+              "Sticky bit",
+              "umask",
+              "SUID và SGID trên chương trình"
             ]
           },
           {
@@ -420,20 +1008,58 @@
             "t": "Liên kết cứng và liên kết mềm",
             "w": 2,
             "e": "S",
-            "k": ["Inode và liên kết cứng", "Liên kết mềm bị hỏng"],
-            "m": ["ln", "ls", "readlink"],
+            "k": [
+              "Inode và liên kết cứng",
+              "Liên kết mềm bị hỏng"
+            ],
+            "m": [
+              "ln",
+              "ls",
+              "readlink"
+            ],
             "lt": "Chuyển phiên bản bằng một liên kết",
-            "ck": ["current trỏ tới bản mới", "Không còn liên kết hỏng", "Hai file chung một inode"]
+            "ck": [
+              "current trỏ tới bản mới",
+              "Không còn liên kết hỏng",
+              "Hai file chung một inode"
+            ],
+            "th": "Mỗi lần ra bản mới, đội của bạn chép đè file lên bản đang chạy, nên khách gặp trang lỗi trong vài giây và không quay lại được bản cũ. Cách làm chuẩn là giữ từng bản trong thư mục riêng và trỏ một liên kết tới bản cần chạy.",
+            "b": [
+              "Hai loại liên kết",
+              "Đổi liên kết",
+              "Tìm liên kết hỏng",
+              "Tạo liên kết cứng"
+            ]
           },
           {
             "c": "104.7",
             "t": "Tìm file và đặt đúng chỗ",
             "w": 2,
             "e": "S",
-            "k": ["Chuẩn FHS", "Tìm nhanh bằng chỉ mục"],
-            "m": ["locate", "updatedb", "whereis", "which"],
+            "k": [
+              "Chuẩn FHS",
+              "Tìm nhanh bằng chỉ mục"
+            ],
+            "m": [
+              "locate",
+              "updatedb",
+              "whereis",
+              "which"
+            ],
             "lt": "Đưa file về đúng thư mục chuẩn",
-            "ck": ["Cấu hình nằm trong /etc", "Log nằm trong /var/log", "Script nằm trong /usr/local/bin"]
+            "ck": [
+              "Cấu hình nằm trong /etc",
+              "Log nằm trong /var/log",
+              "Script nằm trong /usr/local/bin và chạy được",
+              "Tìm ra giam-sat.key"
+            ],
+            "th": "Một thực tập sinh cài công cụ giám sát bằng cách giải nén tất cả vào /root và /tmp. Sau vài tuần không ai biết cấu hình nằm đâu, log nằm đâu. Bạn cần đưa từng file về đúng chỗ theo chuẩn FHS.",
+            "b": [
+              "Chuẩn FHS",
+              "Tìm nhanh bằng chỉ mục",
+              "Tìm lệnh và tài liệu",
+              "Ghi lại kết quả"
+            ]
           }
         ]
       }
@@ -454,13 +1080,29 @@
             "t": "Tùy biến môi trường shell",
             "w": 4,
             "e": "S",
-            "k": ["File khởi động của bash", "Bí danh và hàm", "Thiết lập cho mọi người dùng"],
-            "m": ["alias", "source", "set"],
+            "k": [
+              "File khởi động của bash",
+              "Bí danh và hàm",
+              "Thiết lập cho mọi người dùng"
+            ],
+            "m": [
+              "alias",
+              "source",
+              "set"
+            ],
             "lt": "Chuẩn hóa shell cho cả đội",
             "ck": [
               "Bí danh ll có ở mọi tài khoản",
               "Hàm mkcd chạy được",
-              "Thiết lập còn sau khi đăng nhập lại"
+              "Tài khoản tạo mới cũng có sẵn"
+            ],
+            "th": "Mỗi người trong đội có một bộ bí danh riêng nên làm việc chung rất khó. Trưởng nhóm muốn mọi tài khoản trên máy, kể cả tài khoản tạo sau này, đều có cùng vài tiện ích.",
+            "b": [
+              "File nào được đọc khi nào",
+              "Bí danh",
+              "Hàm",
+              "Đặt cho mọi người",
+              "Nạp lại và thử"
             ]
           },
           {
@@ -468,10 +1110,31 @@
             "t": "Viết script đơn giản",
             "w": 4,
             "e": "S",
-            "k": ["Vòng lặp và điều kiện", "Mã thoát", "Đọc dữ liệu nhập"],
-            "m": ["for", "while", "test", "read", "seq"],
+            "k": [
+              "Vòng lặp và điều kiện",
+              "Mã thoát",
+              "Đọc dữ liệu nhập"
+            ],
+            "m": [
+              "for",
+              "while",
+              "test",
+              "read",
+              "seq"
+            ],
             "lt": "Script kiểm tra dung lượng ổ",
-            "ck": ["Cảnh báo khi vượt ngưỡng", "Trả mã thoát khác 0 khi lỗi", "Nhận ngưỡng qua tham số"]
+            "ck": [
+              "Cảnh báo khi vượt ngưỡng",
+              "Trả mã 0 khi mọi ổ đều ổn",
+              "Từ chối ngưỡng không phải số"
+            ],
+            "th": "Ba lần trong tháng này ổ đĩa đầy mà không ai biết trước. Bạn viết một script để hệ thống giám sát gọi mỗi 5 phút: in cảnh báo khi ổ dùng quá ngưỡng, và trả mã thoát để phần mềm khác hiểu được.",
+            "b": [
+              "Nhận và kiểm tra tham số",
+              "Lấy số liệu dễ xử lý",
+              "Lặp qua từng dòng",
+              "So sánh số và trả mã thoát"
+            ]
           }
         ]
       },
@@ -484,30 +1147,69 @@
             "t": "Cài và cấu hình X11",
             "w": 2,
             "e": "Q",
-            "k": ["Kiến trúc X và biến DISPLAY", "Quyền truy cập màn hình", "Khái niệm Wayland"],
-            "m": ["xhost", "xauth"],
+            "k": [
+              "Kiến trúc X và biến DISPLAY",
+              "Quyền truy cập màn hình",
+              "Khái niệm Wayland"
+            ],
+            "m": [
+              "xhost",
+              "xauth"
+            ],
             "lt": "Chẩn đoán lỗi không mở được màn hình",
-            "ck": ["Chọn đúng nguyên nhân", "Nêu đúng giá trị DISPLAY", "Giải thích rủi ro của xhost +"]
+            "ck": [
+              "Bạn SSH thường (không có -X) vào máy trạm rồi chạy xclock, máy báo \"cannot open display\". Nguyên nhân là gì?",
+              "Bạn đã dùng ssh -X và chuyển tiếp hoạt động. Giá trị DISPLAY thường là gì?",
+              "Vì sao xhost + nguy hiểm?",
+              "Trong phiên Wayland, chương trình chỉ hỗ trợ X11 chạy bằng cách nào?"
+            ],
+            "th": "Một kỹ sư SSH vào máy trạm và chạy chương trình đồ họa thì nhận được \"cannot open display\". Người khác mách gõ xhost + cho nhanh. Bạn cần chỉ ra nguyên nhân thật và cách làm an toàn.",
+            "b": []
           },
           {
             "c": "106.2",
             "t": "Các môi trường desktop",
             "w": 1,
             "e": "Q",
-            "k": ["GNOME, KDE và Xfce", "Truy cập từ xa: VNC, RDP, Spice"],
-            "m": ["vncserver"],
+            "k": [
+              "GNOME, KDE và Xfce",
+              "Truy cập từ xa: VNC, RDP, Spice"
+            ],
+            "m": [
+              "vncserver"
+            ],
             "lt": "Chọn cách điều khiển máy từ xa",
-            "ck": ["Chọn đúng giao thức cho 3 tình huống", "Nêu cách bảo vệ kết nối"]
+            "ck": [
+              "Nhân viên cần vào máy Windows từ máy tính Linux. Chọn giao thức nào?",
+              "Quản trị viên cần xem màn hình của máy ảo KVM, kèm âm thanh và thiết bị USB. Chọn gì?",
+              "Kỹ thuật viên cần xem cùng màn hình đang mở của người dùng Linux chạy X. Chọn gì?",
+              "Cách nào bảo vệ VNC tốt nhất trong các cách sau?"
+            ],
+            "th": "Công ty có ba nhu cầu điều khiển máy từ xa: kỹ thuật viên hỗ trợ người dùng Linux, nhân viên vào máy Windows, và quản trị viên xem màn hình của máy ảo. Bạn cần chọn đúng giao thức và bảo vệ kết nối.",
+            "b": []
           },
           {
             "c": "106.3",
             "t": "Trợ năng",
             "w": 1,
             "e": "Q",
-            "k": ["Trình đọc màn hình và kính lúp", "Phím dính và phím chậm", "Giao diện tương phản cao"],
-            "m": ["orca"],
+            "k": [
+              "Trình đọc màn hình và kính lúp",
+              "Phím dính và phím chậm",
+              "Giao diện tương phản cao"
+            ],
+            "m": [
+              "orca"
+            ],
             "lt": "Cấu hình máy cho người khiếm thị",
-            "ck": ["Chọn đúng công cụ cho 4 nhu cầu"]
+            "ck": [
+              "Sinh viên A không nhìn thấy màn hình. Cần công cụ nào?",
+              "Sinh viên B chỉ gõ được bằng một tay, không giữ được Ctrl cùng phím khác. Cần gì?",
+              "Sinh viên C bị run tay, hay chạm nhầm các phím bên cạnh trong tích tắc. Cần gì?",
+              "Sinh viên D không dùng được chuột nhưng dùng bàn phím tốt. Cần gì để điều khiển con trỏ?"
+            ],
+            "th": "Trường học của bạn nhận bốn sinh viên có nhu cầu khác nhau khi dùng máy tính. Bạn là người chuẩn bị máy và cần bật đúng công cụ trợ năng cho từng người.",
+            "b": []
           }
         ]
       },
@@ -520,13 +1222,31 @@
             "t": "Quản lý người dùng và nhóm",
             "w": 5,
             "e": "S",
-            "k": ["passwd, shadow và group", "Thời hạn mật khẩu", "Thư mục mẫu /etc/skel"],
-            "m": ["useradd", "usermod", "chage", "getent"],
+            "k": [
+              "passwd, shadow và group",
+              "Thời hạn mật khẩu",
+              "Thư mục mẫu /etc/skel"
+            ],
+            "m": [
+              "useradd",
+              "usermod",
+              "chage",
+              "getent"
+            ],
             "lt": "Đón 5 nhân viên mới, khóa 1 người nghỉ",
             "ck": [
               "5 tài khoản đúng nhóm",
+              "Thư mục nhà có sẵn nội quy",
               "Mật khẩu hết hạn sau 90 ngày",
-              "Tài khoản cũ bị khóa, dữ liệu còn nguyên"
+              "Tài khoản tuan bị khóa, dữ liệu còn nguyên"
+            ],
+            "th": "Hôm nay công ty nhận 5 nhân viên mới và có một người nghỉ việc. Phòng nhân sự gửi danh sách, yêu cầu mật khẩu đổi mỗi 90 ngày, và dữ liệu của người nghỉ phải được giữ lại để bàn giao.",
+            "b": [
+              "Thông tin nằm ở đâu",
+              "Chuẩn bị mẫu thư mục nhà",
+              "Tạo nhóm và tài khoản",
+              "Thời hạn mật khẩu",
+              "Khóa người nghỉ việc"
             ]
           },
           {
@@ -534,20 +1254,60 @@
             "t": "Lên lịch công việc",
             "w": 4,
             "e": "S",
-            "k": ["Cú pháp cron", "Chạy một lần với at", "systemd timer"],
-            "m": ["crontab", "at", "atq"],
+            "k": [
+              "Cú pháp cron",
+              "Chạy một lần với at",
+              "systemd timer"
+            ],
+            "m": [
+              "crontab",
+              "at",
+              "atq"
+            ],
             "lt": "Tự sao lưu lúc 2 giờ sáng",
-            "ck": ["Dòng cron đúng giờ", "Kết quả ghi vào log", "Chỉ admin được dùng cron"]
+            "ck": [
+              "Dòng cron chạy lúc 2 giờ sáng mỗi ngày",
+              "Kết quả và lỗi đều ghi nối vào log",
+              "Chỉ hocvien và root được dùng cron",
+              "Có một việc đang hẹn bằng at"
+            ],
+            "th": "Việc sao lưu đang phụ thuộc vào người trực đêm. Bạn cần cho nó tự chạy lúc 2 giờ sáng mỗi ngày, có ghi log để sáng hôm sau kiểm tra, và không cho tài khoản thường tự ý đặt lịch trên máy chủ.",
+            "b": [
+              "Năm cột thời gian",
+              "Sửa lịch của mình",
+              "Lịch của hệ thống",
+              "Giới hạn người dùng",
+              "Chạy một lần và systemd timer"
+            ]
           },
           {
             "c": "107.3",
             "t": "Ngôn ngữ và múi giờ",
             "w": 3,
             "e": "S",
-            "k": ["Biến LANG và LC", "Múi giờ", "Chuyển bảng mã"],
-            "m": ["locale", "iconv", "tzselect"],
+            "k": [
+              "Biến LANG và LC",
+              "Múi giờ",
+              "Chuyển bảng mã"
+            ],
+            "m": [
+              "locale",
+              "iconv",
+              "tzselect"
+            ],
             "lt": "File tiếng Việt hiện sai dấu",
-            "ck": ["File đã chuyển sang UTF-8", "Múi giờ là Asia/Ho_Chi_Minh", "Script chạy với LANG=C"]
+            "ck": [
+              "File đã chuyển sang UTF-8 đúng dấu",
+              "Múi giờ là Asia/Ho_Chi_Minh",
+              "Script chạy đúng với ngôn ngữ C"
+            ],
+            "th": "Chi nhánh gửi sang một file khách hàng, mở lên thấy dấu tiếng Việt biến thành ký tự lạ. Ngoài ra máy chủ đang để giờ UTC nên giờ trong log lệch 7 tiếng so với thực tế.",
+            "b": [
+              "Bảng mã",
+              "Chuyển bảng mã",
+              "Múi giờ",
+              "Ngôn ngữ"
+            ]
           }
         ]
       },
@@ -559,41 +1319,116 @@
             "c": "108.1",
             "t": "Giữ đúng giờ hệ thống",
             "w": 3,
-            "e": "V",
-            "k": ["Đồng hồ phần cứng và hệ thống", "NTP và chrony"],
-            "m": ["timedatectl", "chronyc", "hwclock"],
+            "e": "S",
+            "k": [
+              "Đồng hồ phần cứng và hệ thống",
+              "NTP và chrony"
+            ],
+            "m": [
+              "timedatectl",
+              "chronyc",
+              "hwclock"
+            ],
             "lt": "Máy chủ lệch giờ 7 phút",
-            "ck": ["chrony đồng bộ với máy nội bộ", "Đồng hồ phần cứng đã cập nhật", "Độ lệch dưới 1 giây"]
+            "ck": [
+              "chrony dùng máy chủ nội bộ",
+              "Độ lệch dưới 1 giây",
+              "chrony tự chạy khi khởi động"
+            ],
+            "th": "Nhật ký của máy may01 lệch 7 phút so với các máy khác, nên không ghép được sự kiện khi điều tra sự cố. Công ty có một máy chủ thời gian nội bộ, bạn cần cho may01 đồng bộ với nó.",
+            "b": [
+              "Hai chiếc đồng hồ",
+              "Chọn nguồn thời gian",
+              "Chỉnh ngay khi lệch nhiều",
+              "Kiểm tra"
+            ]
           },
           {
             "c": "108.2",
             "t": "Ghi log hệ thống",
             "w": 4,
             "e": "S",
-            "k": ["Nguồn và mức log trong rsyslog", "Xoay vòng log", "journald"],
-            "m": ["logger", "journalctl", "logrotate"],
+            "k": [
+              "Nguồn và mức log trong rsyslog",
+              "Xoay vòng log",
+              "journald"
+            ],
+            "m": [
+              "logger",
+              "journalctl",
+              "logrotate"
+            ],
             "lt": "Tách log ứng dụng và xoay vòng",
-            "ck": ["Log local0 ra file riêng", "Xoay mỗi ngày, giữ 7 bản", "Thử xoay thành công"]
+            "ck": [
+              "Log local0 ra file riêng",
+              "Log ứng dụng không còn lẫn vào syslog",
+              "Xoay mỗi ngày, giữ 7 bản, có nén",
+              "Đã xoay thử thành công"
+            ],
+            "th": "Log của ứng dụng kho hàng đang trộn lẫn trong /var/log/syslog, file này lớn tới mức không mở nổi. Bạn cần tách log ứng dụng ra file riêng và xoay vòng để không đầy ổ.",
+            "b": [
+              "Nguồn và mức log",
+              "Viết quy tắc cho rsyslog",
+              "Gửi thử",
+              "Xoay vòng"
+            ]
           },
           {
             "c": "108.3",
             "t": "Máy chủ thư cơ bản",
             "w": 3,
             "e": "S",
-            "k": ["MTA là gì", "Bí danh và chuyển tiếp", "Hàng đợi thư"],
-            "m": ["newaliases", "mailq", "sendmail"],
+            "k": [
+              "MTA là gì",
+              "Bí danh và chuyển tiếp",
+              "Hàng đợi thư"
+            ],
+            "m": [
+              "newaliases",
+              "mailq",
+              "sendmail"
+            ],
             "lt": "Thư gửi root không ai đọc",
-            "ck": ["Thư của root về tài khoản admin", "Hàng đợi trống", "Chuyển tiếp bằng .forward"]
+            "ck": [
+              "Thư của root về tài khoản hocvien",
+              "Chuyển tiếp thư của ha bằng .forward",
+              "Hàng đợi trống"
+            ],
+            "th": "Cron và nhiều dịch vụ gửi cảnh báo bằng thư cho root, nhưng không ai đăng nhập root để đọc. Tháng trước ổ đĩa báo lỗi suốt hai tuần mà không ai biết. Bạn cần chuyển thư của root về người đọc được, và dọn hàng đợi thư đang kẹt.",
+            "b": [
+              "MTA là gì",
+              "Bí danh toàn hệ thống",
+              "Chuyển tiếp của từng người",
+              "Hàng đợi"
+            ]
           },
           {
             "c": "108.4",
             "t": "Quản lý máy in",
             "w": 2,
-            "e": "V",
-            "k": ["CUPS", "Hàng đợi in"],
-            "m": ["lpr", "lpq", "lprm"],
+            "e": "S",
+            "k": [
+              "CUPS",
+              "Hàng đợi in"
+            ],
+            "m": [
+              "lpr",
+              "lpq",
+              "lprm"
+            ],
             "lt": "Hàng đợi in bị kẹt",
-            "ck": ["Lệnh in lỗi đã xóa", "Máy in PDF là mặc định", "In thử thành công"]
+            "ck": [
+              "Lệnh in kẹt đã xóa",
+              "Máy in PDF là mặc định",
+              "In thử thành công"
+            ],
+            "th": "Kế toán báo bấm in mãi không ra giấy. Kiểm tra thì thấy một lệnh in lỗi nằm đầu hàng đợi chặn hết các lệnh sau. Bạn cần dọn hàng đợi và chuyển tạm sang máy in PDF.",
+            "b": [
+              "Xem máy in và hàng đợi",
+              "Xóa lệnh in kẹt",
+              "Đổi máy in mặc định",
+              "In thử"
+            ]
           }
         ]
       },
@@ -605,45 +1440,118 @@
             "c": "109.1",
             "t": "Nền tảng giao thức Internet",
             "w": 4,
-            "e": "Q",
-            "k": ["IPv4, IPv6 và CIDR", "TCP, UDP và ICMP", "Các cổng thường gặp"],
-            "m": ["ipcalc", "getent"],
+            "e": "S",
+            "k": [
+              "IPv4, IPv6 và CIDR",
+              "TCP, UDP và ICMP",
+              "Các cổng thường gặp"
+            ],
+            "m": [
+              "ipcalc",
+              "getent"
+            ],
             "lt": "Chia mạng cho 4 phòng ban",
             "ck": [
-              "4 dải không chồng nhau",
-              "Đúng địa chỉ mạng và broadcast",
-              "Ghép đúng 12 cổng với dịch vụ"
+              "4 dải không chồng nhau, đúng mạng và broadcast",
+              "Ghép đúng cổng với dịch vụ"
+            ],
+            "th": "Văn phòng mới có 4 phòng ban dùng chung một dải mạng. Quản lý muốn mỗi phòng một mạng con riêng để dễ kiểm soát. Bạn lập bảng chia mạng và trả lời vài câu hỏi của đồng nghiệp về cổng dịch vụ.",
+            "b": [
+              "Cách đọc CIDR",
+              "Tính bằng công cụ",
+              "IPv6 và các giao thức",
+              "Các cổng thường gặp"
             ]
           },
           {
             "c": "109.2",
             "t": "Cấu hình mạng lâu dài",
             "w": 4,
-            "e": "V",
-            "k": ["NetworkManager", "systemd-networkd", "Tên máy và /etc/hosts"],
-            "m": ["nmcli", "hostnamectl", "ip"],
+            "e": "S",
+            "k": [
+              "NetworkManager",
+              "systemd-networkd",
+              "Tên máy và /etc/hosts"
+            ],
+            "m": [
+              "nmcli",
+              "hostnamectl",
+              "ip"
+            ],
             "lt": "Đặt IP tĩnh cho máy chủ",
-            "ck": ["IP tĩnh còn sau khi khởi động lại", "Tên máy đúng", "Gateway và DNS đúng"]
+            "ck": [
+              "IP tĩnh đúng và được lưu lại",
+              "Gateway và DNS đúng",
+              "Tên máy là may-in"
+            ],
+            "th": "Máy chủ in của văn phòng hay đổi IP sau mỗi lần mất điện, cả phòng phải cài lại máy in. Bạn cần đặt IP tĩnh bằng NetworkManager và đổi tên máy cho đúng quy ước.",
+            "b": [
+              "Xem hiện trạng",
+              "Tạo cấu hình IP tĩnh",
+              "Bật và kiểm tra",
+              "Đặt tên máy"
+            ]
           },
           {
             "c": "109.3",
             "t": "Xử lý sự cố mạng cơ bản",
             "w": 4,
-            "e": "V",
-            "k": ["Kiểm tra theo từng lớp", "Cổng đang mở", "Bảng định tuyến"],
-            "m": ["ip", "ss", "ping", "traceroute", "nc"],
+            "e": "S",
+            "k": [
+              "Kiểm tra theo từng lớp",
+              "Cổng đang mở",
+              "Bảng định tuyến"
+            ],
+            "m": [
+              "ip",
+              "ss",
+              "ping",
+              "traceroute",
+              "nc"
+            ],
             "lt": "Không vào được máy chủ cơ sở dữ liệu",
-            "ck": ["Tìm đúng lớp gặp lỗi", "Sửa tuyến bị sai", "Kết nối được cổng 5432"]
+            "ck": [
+              "Chỉ ra gateway bị khai báo sai",
+              "Tuyến đã được sửa",
+              "Kết nối được cổng 5432"
+            ],
+            "th": "Ứng dụng web không kết nối được cơ sở dữ liệu từ sáng nay. Đội ứng dụng nói do mạng, đội mạng nói do máy chủ. Bạn kiểm tra lần lượt từng lớp để tìm đúng chỗ hỏng rồi sửa.",
+            "b": [
+              "Lớp liên kết và địa chỉ",
+              "Bảng định tuyến",
+              "Kiểm tra theo từng chặng",
+              "Kiểm tra cổng",
+              "Sửa tuyến và ghi lại nguyên nhân"
+            ]
           },
           {
             "c": "109.4",
             "t": "Cấu hình DNS phía máy khách",
             "w": 2,
             "e": "S",
-            "k": ["resolv.conf", "Thứ tự tra cứu", "Tra bản ghi"],
-            "m": ["dig", "host", "getent"],
+            "k": [
+              "resolv.conf",
+              "Thứ tự tra cứu",
+              "Tra bản ghi"
+            ],
+            "m": [
+              "dig",
+              "host",
+              "getent"
+            ],
             "lt": "Tên miền nội bộ không phân giải",
-            "ck": ["resolv.conf trỏ đúng máy chủ", "Tra được app.noi-bo", "hosts được ưu tiên trước DNS"]
+            "ck": [
+              "resolv.conf trỏ đúng máy chủ",
+              "Tra được app.noi-bo",
+              "File hosts được ưu tiên trước DNS"
+            ],
+            "th": "Sau khi đổi máy chủ DNS, nhiều máy không mở được trang app.noi-bo nữa. Người dùng vẫn vào được bằng IP. Bạn cần sửa phần phân giải tên trên máy này.",
+            "b": [
+              "Hai đường phân giải tên",
+              "resolv.conf",
+              "dig, host và getent khác nhau ở đâu",
+              "Sửa"
+            ]
           }
         ]
       },
@@ -656,23 +1564,58 @@
             "t": "Kiểm tra an toàn hệ thống",
             "w": 3,
             "e": "S",
-            "k": ["Tìm file SUID", "Giới hạn tài nguyên", "Cấp quyền sudo tối thiểu"],
-            "m": ["find", "sudo", "visudo", "lsof", "ulimit"],
+            "k": [
+              "Tìm file SUID",
+              "Giới hạn tài nguyên",
+              "Cấp quyền sudo tối thiểu"
+            ],
+            "m": [
+              "find",
+              "sudo",
+              "visudo",
+              "lsof",
+              "ulimit"
+            ],
             "lt": "Rà soát máy chủ vừa nhận bàn giao",
-            "ck": ["Gỡ SUID khỏi file lạ", "sudo chỉ cho đúng 1 lệnh", "Giới hạn số tiến trình"]
+            "ck": [
+              "Gỡ SUID khỏi file lạ",
+              "sudo chỉ cho đúng 1 lệnh",
+              "Giới hạn số tiến trình của nhóm lapnghiep"
+            ],
+            "th": "Bạn vừa nhận bàn giao một máy chủ từ nhà thầu cũ. Trước khi đưa vào sử dụng, bạn phải rà soát những chỗ hay bị cài cửa sau hoặc cấp quyền quá tay.",
+            "b": [
+              "Tìm file SUID",
+              "Gỡ SUID",
+              "Giới hạn sudo",
+              "Giới hạn tài nguyên"
+            ]
           },
           {
             "c": "110.2",
             "t": "Bảo vệ máy chủ",
             "w": 3,
             "e": "S",
-            "k": ["Tắt dịch vụ thừa", "Chặn đăng nhập tạm thời", "Mật khẩu shadow"],
-            "m": ["ss", "passwd"],
+            "k": [
+              "Tắt dịch vụ thừa",
+              "Chặn đăng nhập tạm thời",
+              "Mật khẩu shadow"
+            ],
+            "m": [
+              "ss",
+              "passwd"
+            ],
             "lt": "Khóa máy để bảo trì",
             "ck": [
               "Người thường không đăng nhập được",
               "Không còn dịch vụ telnet",
               "Không có tài khoản thiếu mật khẩu"
+            ],
+            "th": "Tối nay bạn nâng cấp hệ thống và không muốn ai đăng nhập giữa chừng. Nhân dịp này, trưởng nhóm yêu cầu tắt dịch vụ telnet cũ và xử lý các tài khoản không có mật khẩu.",
+            "b": [
+              "Xem dịch vụ đang nghe",
+              "Tắt telnet",
+              "Tìm tài khoản thiếu mật khẩu",
+              "Chặn đăng nhập tạm thời"
             ]
           },
           {
@@ -680,10 +1623,29 @@
             "t": "Mã hóa dữ liệu",
             "w": 4,
             "e": "S",
-            "k": ["Khóa SSH và ssh-agent", "Đường hầm SSH", "Mã hóa và ký bằng GPG"],
-            "m": ["ssh-keygen", "ssh-agent", "gpg"],
+            "k": [
+              "Khóa SSH và ssh-agent",
+              "Đường hầm SSH",
+              "Mã hóa và ký bằng GPG"
+            ],
+            "m": [
+              "ssh-keygen",
+              "ssh-agent",
+              "gpg"
+            ],
             "lt": "Đăng nhập không mật khẩu, gửi file mật",
-            "ck": ["Đăng nhập bằng khóa ed25519", "Mở được đường hầm tới cổng 8080", "File mã hóa và ký đúng"]
+            "ck": [
+              "Đăng nhập bằng khóa ed25519",
+              "Mở được đường hầm tới cổng 8080",
+              "File được mã hóa và ký đúng"
+            ],
+            "th": "Bạn quản lý máy app01 từ xa và phải gõ mật khẩu hàng chục lần mỗi ngày. Trang quản trị của máy đó chỉ mở nội bộ ở cổng 8080. Cuối ngày, bạn còn phải gửi bảng lương cho kế toán mà không ai khác đọc được.",
+            "b": [
+              "Tạo khóa SSH",
+              "Chép khóa sang máy ở xa",
+              "Đường hầm",
+              "Mã hóa và ký bằng GPG"
+            ]
           }
         ]
       }
@@ -703,25 +1665,58 @@
             "c": "200.1",
             "t": "Đo và xử lý nghẽn tài nguyên",
             "w": 6,
-            "e": "V",
-            "k": ["CPU, bộ nhớ, ổ đĩa và mạng", "Tìm điểm nghẽn", "Tiến trình chờ I/O"],
-            "m": ["iostat", "vmstat", "sar", "lsof", "ss"],
+            "e": "S",
+            "k": [
+              "CPU, bộ nhớ, ổ đĩa và mạng",
+              "Tìm điểm nghẽn",
+              "Tiến trình chờ I/O"
+            ],
+            "m": [
+              "iostat",
+              "vmstat",
+              "sar",
+              "lsof",
+              "ss"
+            ],
             "lt": "Máy chủ chậm vào giờ cao điểm",
             "ck": [
               "Xác định đúng điểm nghẽn",
               "Chỉ ra tiến trình gây nghẽn",
-              "Báo cáo có số liệu trước và sau"
+              "Đã dừng nó, có số liệu trước và sau"
+            ],
+            "th": "Cứ đến giờ cao điểm là máy chủ chậm. Người thì đòi mua thêm RAM, người thì nói tại ổ đĩa. Bạn cần số liệu để chỉ ra đúng điểm nghẽn và đúng tiến trình gây ra.",
+            "b": [
+              "Nhìn tổng thể bằng vmstat",
+              "Từng tài nguyên",
+              "Tìm tiến trình",
+              "Lưu số liệu trước và sau"
             ]
           },
           {
             "c": "200.2",
             "t": "Dự báo nhu cầu tài nguyên",
             "w": 2,
-            "e": "V",
-            "k": ["Thu thập số liệu lâu dài", "Các công cụ giám sát"],
-            "m": ["collectd"],
+            "e": "S",
+            "k": [
+              "Thu thập số liệu lâu dài",
+              "Các công cụ giám sát"
+            ],
+            "m": [
+              "collectd"
+            ],
             "lt": "Khi nào ổ đĩa sẽ đầy?",
-            "ck": ["Số liệu được thu mỗi phút", "Ước tính đúng ngày đầy ổ"]
+            "ck": [
+              "Số liệu được thu mỗi phút",
+              "Có theo dõi dung lượng ổ",
+              "Ước tính đúng ngày đầy ổ"
+            ],
+            "th": "Ổ lưu trữ ảnh sản phẩm đầy dần. Giám đốc muốn biết bao giờ phải mua ổ mới để xếp ngân sách. Bạn cần thu thập số liệu tự động và tính ra ngày dự kiến đầy ổ.",
+            "b": [
+              "Thu thập liên tục",
+              "sar ghi lại lịch sử",
+              "Ước tính tốc độ tăng",
+              "Cộng ngày"
+            ]
           }
         ]
       },
@@ -733,35 +1728,84 @@
             "c": "201.1",
             "t": "Các thành phần của kernel",
             "w": 2,
-            "e": "V",
-            "k": ["Mã nguồn và tài liệu", "Ảnh kernel và module"],
-            "m": ["uname", "xz"],
+            "e": "S",
+            "k": [
+              "Mã nguồn và tài liệu",
+              "Ảnh kernel và module"
+            ],
+            "m": [
+              "uname",
+              "xz"
+            ],
             "lt": "Khám phá kernel đang chạy",
-            "ck": ["Ghi đúng phiên bản", "Chỉ đúng vị trí ảnh và module"]
+            "ck": [
+              "Ghi đúng phiên bản",
+              "Chỉ đúng vị trí ảnh và module",
+              "Trả lời đúng về Btrfs"
+            ],
+            "th": "Nhà cung cấp phần cứng hỏi chính xác máy đang chạy kernel nào và có hỗ trợ một số tính năng không. Bạn cần trả lời bằng số liệu lấy từ máy, không đoán.",
+            "b": [
+              "Phiên bản",
+              "Ảnh kernel",
+              "Module",
+              "Tính năng được bật lúc biên dịch"
+            ]
           },
           {
             "c": "201.2",
             "t": "Biên dịch kernel",
             "w": 3,
-            "e": "V",
-            "k": ["Cấu hình và biên dịch", "Cài module", "DKMS và initramfs"],
-            "m": ["make", "depmod", "dkms"],
+            "e": "Q",
+            "k": [
+              "Cấu hình và biên dịch",
+              "Cài module",
+              "DKMS và initramfs"
+            ],
+            "m": [
+              "make",
+              "depmod",
+              "dkms"
+            ],
             "lt": "Tự biên dịch kernel tùy chỉnh",
             "ck": [
-              "Máy khởi động bằng kernel mới",
-              "Kernel cũ vẫn chọn được",
-              "Tên phiên bản có hậu tố riêng"
-            ]
+              "Thứ tự nào đúng khi biên dịch và cài kernel?",
+              "Bạn muốn kernel mới có tên dạng 6.1.0-congty. Sửa mục nào?",
+              "Kernel mới không khởi động được. Bước đầu tiên nên làm là gì?",
+              "Lệnh nào xóa cả file .config?",
+              "Driver của card RAID không có sẵn trong kernel. Làm sao để nó tự biên dịch lại khi cập nhật kernel?"
+            ],
+            "th": "Bạn cần một kernel có bật thêm tính năng mà bản của Debian không có. Trước khi làm thật trên máy chủ, hãy nắm chắc thứ tự các bước và biết cách lùi lại khi kernel mới không khởi động.",
+            "b": []
           },
           {
             "c": "201.3",
             "t": "Quản lý kernel khi đang chạy",
             "w": 4,
-            "e": "V",
-            "k": ["Tham số module", "sysctl", "Quy tắc udev"],
-            "m": ["modprobe", "modinfo", "sysctl", "udevadm"],
+            "e": "S",
+            "k": [
+              "Tham số module",
+              "sysctl",
+              "Quy tắc udev"
+            ],
+            "m": [
+              "modprobe",
+              "modinfo",
+              "sysctl",
+              "udevadm"
+            ],
             "lt": "Bật chuyển tiếp IP và đặt tên thiết bị",
-            "ck": ["ip_forward bật lâu dài", "Quy tắc udev tạo đúng liên kết", "Module bị chặn không nạp"]
+            "ck": [
+              "ip_forward bật lâu dài",
+              "Quy tắc udev tạo đúng liên kết",
+              "Module usb_storage bị chặn"
+            ],
+            "th": "Máy chủ này sắp làm bộ định tuyến cho văn phòng nên phải bật chuyển tiếp IP. Phòng an ninh yêu cầu chặn module đọc ổ USB. Ngoài ra, ổ sao lưu cần một tên cố định để script không phải đoán.",
+            "b": [
+              "Tham số kernel",
+              "Chặn module",
+              "Xem thuộc tính thiết bị",
+              "Viết quy tắc udev"
+            ]
           }
         ]
       },
@@ -773,31 +1817,85 @@
             "c": "202.1",
             "t": "Tùy biến khởi động hệ thống",
             "w": 3,
-            "e": "V",
-            "k": ["Đơn vị systemd", "Ghi đè cấu hình", "SysVinit"],
-            "m": ["systemctl", "systemd-delta"],
+            "e": "S",
+            "k": [
+              "Đơn vị systemd",
+              "Ghi đè cấu hình",
+              "SysVinit"
+            ],
+            "m": [
+              "systemctl",
+              "systemd-delta"
+            ],
             "lt": "Viết dịch vụ cho ứng dụng nội bộ",
-            "ck": ["Dịch vụ tự chạy khi khởi động", "Tự bật lại sau khi lỗi", "Ghi đè không sửa file gốc"]
+            "ck": [
+              "Dịch vụ đang chạy và tự chạy khi khởi động",
+              "Tự bật lại sau khi lỗi",
+              "Ghi đè bộ nhớ mà không sửa file chính"
+            ],
+            "th": "Ứng dụng nội bộ đang được chạy bằng tay trong một cửa sổ terminal. Mỗi lần máy khởi động lại hoặc ứng dụng lỗi, ai đó phải vào bật lại. Bạn cần biến nó thành một dịch vụ đúng nghĩa.",
+            "b": [
+              "Viết file đơn vị",
+              "Nạp và bật",
+              "Ghi đè cấu hình",
+              "Thử cho nó lỗi",
+              "SysVinit"
+            ]
           },
           {
             "c": "202.2",
             "t": "Cứu hệ thống không khởi động",
             "w": 4,
-            "e": "V",
-            "k": ["Dòng lệnh GRUB", "Chế độ cứu hộ", "Sửa EFI và initramfs"],
-            "m": ["grub-install", "efibootmgr", "fsck"],
+            "e": "S",
+            "k": [
+              "Dòng lệnh GRUB",
+              "Chế độ cứu hộ",
+              "Sửa EFI và initramfs"
+            ],
+            "m": [
+              "grub-install",
+              "efibootmgr",
+              "fsck"
+            ],
             "lt": "Máy kẹt ở grub rescue",
-            "ck": ["Máy khởi động lại được", "GRUB cài lại đúng ổ", "Không mất dữ liệu"]
+            "ck": [
+              "Hệ thống file đã sạch lỗi",
+              "GRUB cài lại đúng ổ",
+              "Có grub.cfg và dữ liệu còn nguyên"
+            ],
+            "th": "Một máy chủ không khởi động được, màn hình dừng ở grub rescue>. Bạn tháo ổ của nó gắn sang máy này để cứu. Kiểm tra cho thấy GRUB đã bị ghi đè và hệ thống file có lỗi.",
+            "b": [
+              "Các chặng có thể hỏng",
+              "Kiểm tra hệ thống file trước",
+              "Gắn và xem thiệt hại",
+              "Cài lại GRUB",
+              "Viết lại cấu hình rồi tháo ổ"
+            ]
           },
           {
             "c": "202.3",
             "t": "Các trình khởi động khác",
             "w": 2,
             "e": "Q",
-            "k": ["SYSLINUX và ISOLINUX", "Khởi động qua mạng PXE", "systemd-boot và U-Boot"],
-            "m": ["syslinux", "extlinux"],
+            "k": [
+              "SYSLINUX và ISOLINUX",
+              "Khởi động qua mạng PXE",
+              "systemd-boot và U-Boot"
+            ],
+            "m": [
+              "syslinux",
+              "extlinux"
+            ],
             "lt": "Thiết kế cài máy qua mạng",
-            "ck": ["Sắp đúng thứ tự PXE", "Chọn đúng trình khởi động cho 4 thiết bị"]
+            "ck": [
+              "Thứ tự đúng khi khởi động qua PXE là gì?",
+              "Máy chủ DHCP dùng hai khai báo nào để chỉ đường cho PXE?",
+              "Cần làm một USB khởi động định dạng FAT32 cho máy BIOS cũ. Dùng gì?",
+              "Một bộ định tuyến dùng CPU ARM thường dùng bootloader nào?",
+              "Máy bật Secure Boot. File nào được firmware tin và nạp đầu tiên?"
+            ],
+            "th": "Công ty nhận 40 máy trạm chưa có hệ điều hành. Thay vì cắm USB từng máy, bạn muốn chúng khởi động qua mạng và tự cài. Trước khi dựng, hãy chọn đúng trình khởi động cho từng loại thiết bị.",
+            "b": []
           }
         ]
       },
@@ -809,31 +1907,91 @@
             "c": "203.1",
             "t": "Vận hành hệ thống file",
             "w": 4,
-            "e": "V",
-            "k": ["fstab và swap", "Đơn vị mount của systemd", "Đồng bộ dữ liệu"],
-            "m": ["mount", "swapon", "blkid", "sync"],
+            "e": "S",
+            "k": [
+              "fstab và swap",
+              "Đơn vị mount của systemd",
+              "Đồng bộ dữ liệu"
+            ],
+            "m": [
+              "mount",
+              "swapon",
+              "blkid",
+              "sync"
+            ],
             "lt": "Thêm swap khi đang chạy",
-            "ck": ["Swap 1 GB đang hoạt động", "Còn sau khi khởi động lại", "Mọi ổ gắn bằng UUID"]
+            "ck": [
+              "Swap 256 MB đang hoạt động",
+              "Swap còn sau khi khởi động lại",
+              "Ổ lưu trữ gắn bằng đơn vị systemd"
+            ],
+            "th": "Ứng dụng báo cáo hay bị hệ thống dừng vì hết bộ nhớ. Chưa xin được tiền mua RAM, bạn thêm swap bằng một file, không phải chia lại ổ đĩa. Nhân tiện, bạn gắn ổ lưu trữ bằng đơn vị mount của systemd.",
+            "b": [
+              "Tạo file swap",
+              "Giữ lại sau khi khởi động",
+              "Mức độ dùng swap",
+              "Đơn vị mount của systemd",
+              "Đồng bộ dữ liệu"
+            ]
           },
           {
             "c": "203.2",
             "t": "Bảo trì hệ thống file",
             "w": 3,
-            "e": "V",
-            "k": ["Kiểm tra ext4 và XFS", "Snapshot Btrfs", "Đọc SMART"],
-            "m": ["xfs_repair", "btrfs", "smartctl"],
+            "e": "S",
+            "k": [
+              "Kiểm tra ext4 và XFS",
+              "Snapshot Btrfs",
+              "Đọc SMART"
+            ],
+            "m": [
+              "xfs_repair",
+              "btrfs",
+              "smartctl"
+            ],
             "lt": "Khôi phục từ snapshot",
-            "ck": ["Khôi phục được file đã xóa", "XFS lỗi đã sửa", "Giải thích đúng chỉ số SMART"]
+            "ck": [
+              "Khôi phục được thư mục đã xóa",
+              "Có snapshot mới chỉ đọc",
+              "XFS đã sửa xong",
+              "Kết luận đúng về ổ đĩa"
+            ],
+            "th": "Một nhân viên xóa nhầm thư mục hợp đồng trên ổ Btrfs, may là đêm qua có tạo snapshot. Cùng lúc đó ổ XFS chứa video không gắn lên được sau khi mất điện. Bạn cần cứu cả hai.",
+            "b": [
+              "Snapshot của Btrfs",
+              "Khôi phục",
+              "Sửa XFS",
+              "Đọc SMART"
+            ]
           },
           {
             "c": "203.3",
             "t": "Tùy chọn hệ thống file nâng cao",
             "w": 2,
-            "e": "V",
-            "k": ["Tự gắn bằng AutoFS", "Tạo ảnh ISO", "Mã hóa ổ với LUKS"],
-            "m": ["automount", "mkisofs", "cryptsetup"],
+            "e": "S",
+            "k": [
+              "Tự gắn bằng AutoFS",
+              "Tạo ảnh ISO",
+              "Mã hóa ổ với LUKS"
+            ],
+            "m": [
+              "automount",
+              "mkisofs",
+              "cryptsetup"
+            ],
             "lt": "Mã hóa ổ dữ liệu",
-            "ck": ["Ổ LUKS mở được bằng mật khẩu", "AutoFS tự gắn khi truy cập", "Ảnh ISO đọc được"]
+            "ck": [
+              "Ổ LUKS mở được bằng mật khẩu",
+              "Ổ đã giải mã gắn ở /srv/mat",
+              "AutoFS tự gắn khi truy cập",
+              "Ảnh ISO đọc được"
+            ],
+            "th": "Máy chủ nhân sự sắp được chuyển sang văn phòng khác bằng xe tải. Nếu ổ bị thất lạc, dữ liệu không được phép đọc được. Bạn mã hóa ổ dữ liệu, rồi thiết lập vài tiện ích đi kèm.",
+            "b": [
+              "Tạo lớp mã hóa LUKS",
+              "AutoFS",
+              "Tạo ảnh ISO"
+            ]
           }
         ]
       },
@@ -845,31 +2003,88 @@
             "c": "204.1",
             "t": "Cấu hình RAID",
             "w": 3,
-            "e": "V",
-            "k": ["RAID 0, 1 và 5", "Theo dõi và thay ổ hỏng"],
-            "m": ["mdadm"],
+            "e": "S",
+            "k": [
+              "RAID 0, 1 và 5",
+              "Theo dõi và thay ổ hỏng"
+            ],
+            "m": [
+              "mdadm"
+            ],
             "lt": "Thay ổ hỏng trong RAID 1",
-            "ck": ["RAID đồng bộ xong", "Ổ hỏng đã thay", "Dữ liệu còn nguyên"]
+            "ck": [
+              "Ổ hỏng đã được gỡ",
+              "RAID đồng bộ xong với ổ mới",
+              "Dữ liệu còn nguyên, cấu hình đã lưu"
+            ],
+            "th": "Lúc nửa đêm, hệ thống giám sát báo một ổ trong RAID 1 đã hỏng. Dữ liệu vẫn đọc được nhờ ổ còn lại, nhưng nếu ổ đó hỏng nốt thì mất hết. Bạn cần thay ổ mà không dừng dịch vụ.",
+            "b": [
+              "Đọc tình trạng",
+              "Gỡ ổ hỏng",
+              "Thêm ổ mới",
+              "Theo dõi và lưu cấu hình"
+            ]
           },
           {
             "c": "204.2",
             "t": "Điều chỉnh truy cập thiết bị",
             "w": 2,
-            "e": "V",
-            "k": ["Tham số ổ đĩa", "SSD và NVMe", "Kết nối iSCSI"],
-            "m": ["hdparm", "nvme", "fstrim", "iscsiadm"],
+            "e": "S",
+            "k": [
+              "Tham số ổ đĩa",
+              "SSD và NVMe",
+              "Kết nối iSCSI"
+            ],
+            "m": [
+              "hdparm",
+              "nvme",
+              "fstrim",
+              "iscsiadm"
+            ],
             "lt": "Kết nối ổ từ máy chủ iSCSI",
-            "ck": ["Đăng nhập được target", "Ổ iSCSI xuất hiện", "Tự kết nối sau khi khởi động"]
+            "ck": [
+              "Đăng nhập được target",
+              "Ổ iSCSI xuất hiện",
+              "Tự kết nối sau khi khởi động"
+            ],
+            "th": "Thay vì gắn thêm ổ vào từng máy, công ty mua một thiết bị lưu trữ chung và chia ổ qua mạng bằng iSCSI. Bạn cần nối may01 tới ổ được cấp và bảo đảm nó tự nối lại sau khi khởi động.",
+            "b": [
+              "Các khái niệm",
+              "Dò tìm target",
+              "Đăng nhập",
+              "Tự kết nối khi khởi động",
+              "Chỉnh ổ vật lý"
+            ]
           },
           {
             "c": "204.3",
             "t": "Quản lý ổ đĩa logic LVM",
             "w": 3,
-            "e": "V",
-            "k": ["PV, VG và LV", "Mở rộng trực tuyến", "Snapshot"],
-            "m": ["pvcreate", "vgextend", "lvextend"],
+            "e": "S",
+            "k": [
+              "PV, VG và LV",
+              "Mở rộng trực tuyến",
+              "Snapshot"
+            ],
+            "m": [
+              "pvcreate",
+              "vgextend",
+              "lvextend"
+            ],
             "lt": "Mở rộng /data khi ổ đã đầy",
-            "ck": ["VG có thêm ổ mới", "LV tăng 2 GB", "/data không bị ngắt"]
+            "ck": [
+              "VG có thêm ổ mới",
+              "LV và hệ thống file tăng 500 MB",
+              "Có snapshot truoc-nang-cap",
+              "/data không bị ngắt, dữ liệu còn nguyên"
+            ],
+            "th": "Thư mục /data của phòng thiết kế đã dùng 90% và họ vẫn đang làm việc. Ổ mới vừa được gắn vào máy. Nhờ LVM, bạn tăng dung lượng được ngay mà không phải tháo /data.",
+            "b": [
+              "Ba lớp của LVM",
+              "Thêm ổ vào nhóm",
+              "Mở rộng LV và hệ thống file",
+              "Snapshot trước khi thay đổi lớn"
+            ]
           }
         ]
       },
@@ -881,31 +2096,92 @@
             "c": "205.1",
             "t": "Cấu hình mạng căn bản",
             "w": 3,
-            "e": "V",
-            "k": ["Địa chỉ và định tuyến", "Bảng ARP", "Mạng không dây"],
-            "m": ["ip", "arp", "iw"],
+            "e": "S",
+            "k": [
+              "Địa chỉ và định tuyến",
+              "Bảng ARP",
+              "Mạng không dây"
+            ],
+            "m": [
+              "ip",
+              "arp",
+              "iw"
+            ],
             "lt": "Một máy, hai mạng",
-            "ck": ["Hai giao diện đúng IP", "Tuyến tĩnh hoạt động", "Ping được cả hai mạng"]
+            "ck": [
+              "Hai card đúng IP",
+              "Ping được cả hai mạng",
+              "Tuyến tĩnh tới mạng lưu trữ hoạt động"
+            ],
+            "th": "may01 phải nối hai mạng: mạng văn phòng và mạng máy chủ. Mạng máy chủ còn có một mạng con phía sau bộ định tuyến riêng. Bạn đặt địa chỉ và tuyến đường bằng lệnh ip.",
+            "b": [
+              "Bật card và đặt địa chỉ",
+              "Kiểm tra từng mạng",
+              "Thêm tuyến tĩnh",
+              "Bảng ARP",
+              "Mạng không dây"
+            ]
           },
           {
             "c": "205.2",
             "t": "Cấu hình mạng nâng cao",
             "w": 4,
-            "e": "V",
-            "k": ["Nhiều đường ra", "Bắt gói tin", "Quét cổng trong lab"],
-            "m": ["tcpdump", "nmap", "nc", "ss"],
+            "e": "S",
+            "k": [
+              "Nhiều đường ra",
+              "Bắt gói tin",
+              "Quét cổng trong lab"
+            ],
+            "m": [
+              "tcpdump",
+              "nmap",
+              "nc",
+              "ss"
+            ],
             "lt": "Gói tin đi đâu mất?",
-            "ck": ["File bắt gói có đúng luồng", "Chỉ ra máy chặn gói", "Sửa được tuyến về"]
+            "ck": [
+              "Chỉ ra máy gây mất gói",
+              "Đường về đã được sửa",
+              "File bắt gói có cả hai chiều"
+            ],
+            "th": "Máy chủ web gửi yêu cầu tới dịch vụ thanh toán mà không bao giờ nhận được trả lời. Ping cũng im lặng. Bạn bắt gói tin để biết gói đi tới đâu, rồi sửa đúng chỗ.",
+            "b": [
+              "Bắt gói trên máy của mình",
+              "Theo gói qua từng chặng",
+              "Kiểm tra đường về",
+              "Sửa và ghi lại"
+            ]
           },
           {
             "c": "205.3",
             "t": "Xử lý sự cố mạng",
             "w": 4,
-            "e": "V",
-            "k": ["Lỗi tên miền và định tuyến", "Đọc log mạng", "Kiểm soát truy cập"],
-            "m": ["mtr", "traceroute", "ss"],
+            "e": "S",
+            "k": [
+              "Lỗi tên miền và định tuyến",
+              "Đọc log mạng",
+              "Kiểm soát truy cập"
+            ],
+            "m": [
+              "mtr",
+              "traceroute",
+              "ss"
+            ],
             "lt": "5 lỗi mạng trong một máy",
-            "ck": ["Sửa đủ 5 lỗi", "Truy cập được web nội bộ", "Ghi lại nguyên nhân từng lỗi"]
+            "ck": [
+              "Card bật, MTU 1500, đúng mặt nạ",
+              "Không còn bị tường lửa chặn",
+              "Mở được http://web.noi-bo",
+              "Ghi lại đủ 5 nguyên nhân"
+            ],
+            "th": "Sau một đêm nâng cấp vội, may01 không mở được trang nội bộ web.noi-bo. Người trực đêm đã sửa nhiều chỗ nên có năm lỗi cùng lúc. Bạn lần theo từng lớp và ghi lại nguyên nhân từng lỗi.",
+            "b": [
+              "Lớp liên kết",
+              "Lớp mạng",
+              "Lọc gói",
+              "Tên miền",
+              "Ghi lại"
+            ]
           }
         ]
       },
@@ -918,30 +2194,83 @@
             "t": "Cài chương trình từ mã nguồn",
             "w": 2,
             "e": "S",
-            "k": ["Cấu hình, biên dịch và cài", "Áp bản vá"],
-            "m": ["configure", "make", "patch"],
+            "k": [
+              "Cấu hình, biên dịch và cài",
+              "Áp bản vá"
+            ],
+            "m": [
+              "configure",
+              "make",
+              "patch"
+            ],
             "lt": "Biên dịch công cụ đã vá lỗi",
-            "ck": ["Bản vá áp thành công", "Cài vào /usr/local", "Chạy đúng phiên bản"]
+            "ck": [
+              "Bản vá áp thành công",
+              "Cài vào /usr/local",
+              "Chạy đúng phiên bản, không còn lỗi tràn"
+            ],
+            "th": "Công cụ dem-dong mà đội dùng hằng ngày bị tràn bộ nhớ khi gặp dòng quá dài. Tác giả đã gửi bản vá nhưng bản phân phối chưa cập nhật gói. Bạn tự biên dịch từ mã nguồn.",
+            "b": [
+              "Giải nén và đọc hướng dẫn",
+              "Áp bản vá",
+              "Cấu hình, biên dịch, cài",
+              "Kiểm tra"
+            ]
           },
           {
             "c": "206.2",
             "t": "Sao lưu",
             "w": 3,
             "e": "S",
-            "k": ["Toàn phần, tăng dần và sai biệt", "Đồng bộ từ xa", "Thử khôi phục"],
-            "m": ["rsync", "tar", "dd"],
+            "k": [
+              "Toàn phần, tăng dần và sai biệt",
+              "Đồng bộ từ xa",
+              "Thử khôi phục"
+            ],
+            "m": [
+              "rsync",
+              "tar",
+              "dd"
+            ],
             "lt": "Sao lưu tăng dần bằng rsync",
-            "ck": ["Lần hai chỉ chép phần đổi", "Khôi phục đúng một ngày cũ", "Giữ nguyên quyền file"]
+            "ck": [
+              "Có bản sao lưu hôm nay đầy đủ",
+              "File không đổi dùng chung chỗ với hôm qua",
+              "Khôi phục đúng file của hôm qua"
+            ],
+            "th": "Máy chủ hồ sơ sao lưu toàn bộ mỗi đêm, mất 6 tiếng và tốn rất nhiều ổ. Bạn chuyển sang sao lưu tăng dần bằng rsync: mỗi ngày có một thư mục đầy đủ để khôi phục, nhưng file không đổi chỉ tốn chỗ một lần.",
+            "b": [
+              "Ba kiểu sao lưu",
+              "rsync cơ bản",
+              "Dùng liên kết cứng cho file không đổi",
+              "Khôi phục và kiểm tra"
+            ]
           },
           {
             "c": "206.3",
             "t": "Thông báo cho người dùng",
             "w": 1,
             "e": "S",
-            "k": ["Thông báo trước và sau đăng nhập", "Gửi tin tới phiên đang mở"],
-            "m": ["wall"],
+            "k": [
+              "Thông báo trước và sau đăng nhập",
+              "Gửi tin tới phiên đang mở"
+            ],
+            "m": [
+              "wall"
+            ],
             "lt": "Báo lịch bảo trì",
-            "ck": ["/etc/motd có lịch bảo trì", "/etc/issue có cảnh báo truy cập"]
+            "ck": [
+              "/etc/motd có lịch bảo trì",
+              "/etc/issue và /etc/issue.net có cảnh báo",
+              "SSH hiện cảnh báo trước khi đăng nhập"
+            ],
+            "th": "Tối thứ bảy máy chủ sẽ tắt hai tiếng để thay ổ. Lần trước có người mất việc đang làm vì không ai báo. Bạn cần báo trước qua nhiều kênh, và thêm cảnh báo truy cập theo yêu cầu của phòng pháp chế.",
+            "b": [
+              "Ba file thông báo",
+              "Viết lịch bảo trì",
+              "Cảnh báo trước khi đăng nhập",
+              "Nhắn cho người đang làm việc"
+            ]
           }
         ]
       }
@@ -962,30 +2291,88 @@
             "t": "Cấu hình DNS cơ bản",
             "w": 3,
             "e": "S",
-            "k": ["BIND 9", "DNS lưu tạm", "Điều khiển và ghi log"],
-            "m": ["named-checkconf", "rndc", "dig"],
+            "k": [
+              "BIND 9",
+              "DNS lưu tạm",
+              "Điều khiển và ghi log"
+            ],
+            "m": [
+              "named-checkconf",
+              "rndc",
+              "dig"
+            ],
             "lt": "Dựng DNS lưu tạm cho nội bộ",
-            "ck": ["Phân giải qua 127.0.0.1", "Chỉ nội bộ được hỏi", "Cấu hình không lỗi"]
+            "ck": [
+              "Phân giải qua 127.0.0.1",
+              "Chỉ nội bộ được hỏi",
+              "Cấu hình đúng cú pháp và chuyển lên cấp trên"
+            ],
+            "th": "Mọi máy trong văn phòng đang hỏi DNS thẳng ra ngoài, vừa chậm vừa tốn đường truyền. Bạn dựng một máy DNS lưu tạm cho nội bộ: lần đầu hỏi ra ngoài, các lần sau trả lời ngay từ bộ nhớ.",
+            "b": [
+              "Hiểu vai trò",
+              "Giới hạn ai được hỏi",
+              "Chuyển câu hỏi lên cấp trên",
+              "Kiểm tra cú pháp rồi chạy",
+              "Thử và xem bộ nhớ tạm"
+            ]
           },
           {
             "c": "207.2",
             "t": "Tạo và quản lý vùng DNS",
             "w": 3,
             "e": "S",
-            "k": ["Bản ghi A, MX, CNAME và NS", "Vùng ngược", "Số serial"],
-            "m": ["named-checkzone", "dig"],
+            "k": [
+              "Bản ghi A, MX, CNAME và NS",
+              "Vùng ngược",
+              "Số serial"
+            ],
+            "m": [
+              "named-checkzone",
+              "dig"
+            ],
             "lt": "Tạo vùng cho cong-ty.test",
-            "ck": ["Bản ghi www và mail đúng", "Tra ngược đúng", "Serial tăng sau khi sửa"]
+            "ck": [
+              "Bản ghi www, web, mail và MX đúng",
+              "Tra ngược đúng",
+              "Serial đã tăng"
+            ],
+            "th": "Công ty tự quản lý tên miền nội bộ cong-ty.test. Trang web vừa chuyển sang máy mới và phòng hành chính cần địa chỉ thư, nhưng vùng DNS vẫn là bản cũ.",
+            "b": [
+              "Đọc file vùng",
+              "Sửa và thêm bản ghi",
+              "Tăng serial",
+              "Tạo vùng ngược",
+              "Nạp lại và kiểm tra"
+            ]
           },
           {
             "c": "207.3",
             "t": "Bảo vệ máy chủ DNS",
             "w": 2,
             "e": "S",
-            "k": ["Chạy với quyền hạn chế", "TSIG", "Ký DNSSEC"],
-            "m": ["dnssec-keygen", "dnssec-signzone"],
+            "k": [
+              "Chạy với quyền hạn chế",
+              "TSIG",
+              "Ký DNSSEC"
+            ],
+            "m": [
+              "dnssec-keygen",
+              "dnssec-signzone"
+            ],
             "lt": "Chặn chép vùng trái phép",
-            "ck": ["Chỉ chép vùng khi có khóa TSIG", "Vùng đã ký DNSSEC", "BIND không chạy bằng root"]
+            "ck": [
+              "Chỉ chép được vùng khi có khóa TSIG",
+              "Vùng đã ký DNSSEC",
+              "BIND không chạy bằng root"
+            ],
+            "th": "Người kiểm thử vừa tải được toàn bộ danh sách máy của công ty chỉ bằng một lệnh dig. Ngoài ra BIND đang chạy bằng root và vùng chưa được ký. Bạn khắc phục cả ba điểm.",
+            "b": [
+              "Thử cách kẻ tấn công làm",
+              "Chỉ cho chép khi có khóa TSIG",
+              "Ký vùng bằng DNSSEC",
+              "Bỏ quyền root",
+              "Kiểm tra lại"
+            ]
           }
         ]
       },
@@ -998,40 +2385,112 @@
             "t": "Cấu hình Apache cơ bản",
             "w": 4,
             "e": "S",
-            "k": ["Máy chủ ảo", "Giới hạn truy cập", "Log và module"],
-            "m": ["apachectl", "htpasswd"],
+            "k": [
+              "Máy chủ ảo",
+              "Giới hạn truy cập",
+              "Log và module"
+            ],
+            "m": [
+              "apachectl",
+              "htpasswd"
+            ],
             "lt": "Hai website trên một máy chủ",
-            "ck": ["Hai tên miền ra đúng trang", "/admin đòi mật khẩu", "Mỗi site có log riêng"]
+            "ck": [
+              "Hai tên miền ra đúng trang",
+              "/admin đòi mật khẩu",
+              "Mỗi site có log riêng"
+            ],
+            "th": "Một máy chủ nhưng hai khách hàng: trang công ty và trang bán hàng. Mỗi trang cần tên miền, thư mục và log riêng. Khu quản trị của trang công ty phải có mật khẩu.",
+            "b": [
+              "Cách Apache tổ chức cấu hình",
+              "Viết hai máy chủ ảo",
+              "Tách log",
+              "Đặt mật khẩu cho /admin",
+              "Kiểm tra rồi nạp lại"
+            ]
           },
           {
             "c": "208.2",
             "t": "Apache với HTTPS",
             "w": 3,
             "e": "S",
-            "k": ["Tạo khóa và CSR", "Giao thức và bộ mã hóa", "SNI"],
-            "m": ["openssl", "a2enmod"],
+            "k": [
+              "Tạo khóa và CSR",
+              "Giao thức và bộ mã hóa",
+              "SNI"
+            ],
+            "m": [
+              "openssl",
+              "a2enmod"
+            ],
             "lt": "Bật HTTPS và tắt giao thức cũ",
-            "ck": ["HTTPS hoạt động", "Chỉ nhận TLS 1.2 trở lên", "HTTP tự chuyển sang HTTPS"]
+            "ck": [
+              "HTTPS hoạt động với đúng tên miền",
+              "Chỉ nhận TLS 1.2 trở lên",
+              "HTTP tự chuyển sang HTTPS"
+            ],
+            "th": "Trình duyệt đang cảnh báo trang công ty là không an toàn. Bộ phận kiểm tra còn báo máy chủ nhận cả TLS 1.0 và 1.1, hai giao thức đã bị khai tử. Bạn bật HTTPS và chỉ giữ giao thức mới.",
+            "b": [
+              "Tạo khóa và chứng chỉ tự ký",
+              "Bật module và site cổng 443",
+              "Chỉ nhận TLS 1.2 và 1.3",
+              "Chuyển HTTP sang HTTPS",
+              "Kiểm tra bắt tay TLS"
+            ]
           },
           {
             "c": "208.3",
             "t": "Proxy lưu tạm với Squid",
             "w": 2,
             "e": "S",
-            "k": ["Danh sách kiểm soát", "Xác thực", "Bộ nhớ đệm"],
-            "m": ["squid"],
+            "k": [
+              "Danh sách kiểm soát",
+              "Xác thực",
+              "Bộ nhớ đệm"
+            ],
+            "m": [
+              "squid"
+            ],
             "lt": "Giới hạn truy cập web theo nhóm",
-            "ck": ["Nhóm kế toán bị chặn mạng xã hội", "Lần tải sau lấy từ bộ đệm"]
+            "ck": [
+              "Hai phòng vào được trang bình thường",
+              "Kế toán bị chặn mạng xã hội, kỹ thuật thì không",
+              "Lần tải sau lấy từ bộ đệm"
+            ],
+            "th": "Giám đốc yêu cầu phòng kế toán không vào mạng xã hội trong giờ làm, còn đường truyền cả công ty thì luôn nghẽn vì mọi người tải cùng một file. Một máy proxy lưu tạm giải quyết cả hai.",
+            "b": [
+              "Thử khi chưa có proxy",
+              "Khai báo danh sách kiểm soát",
+              "Chạy Squid",
+              "Xem bộ nhớ đệm hoạt động"
+            ]
           },
           {
             "c": "208.4",
             "t": "Nginx làm web và proxy ngược",
             "w": 2,
             "e": "S",
-            "k": ["Máy chủ web", "Proxy ngược", "Chuyển tiếp thông tin khách"],
-            "m": ["nginx"],
+            "k": [
+              "Máy chủ web",
+              "Proxy ngược",
+              "Chuyển tiếp thông tin khách"
+            ],
+            "m": [
+              "nginx"
+            ],
             "lt": "Đặt Nginx trước ứng dụng",
-            "ck": ["Cổng 80 chuyển về ứng dụng 3000", "Ứng dụng nhận đúng IP khách", "File tĩnh do Nginx trả"]
+            "ck": [
+              "Cổng 80 chuyển về ứng dụng",
+              "Ứng dụng nhận đúng IP của khách",
+              "File tĩnh do Nginx trả"
+            ],
+            "th": "Ứng dụng đặt hàng chạy ở cổng 3000 và chỉ nghe trong máy. Bạn đặt Nginx phía trước để khách vào qua cổng 80, Nginx tự trả ảnh và CSS, còn ứng dụng vẫn biết IP thật của khách.",
+            "b": [
+              "Proxy ngược là gì",
+              "Viết cấu hình site",
+              "Gửi kèm thông tin khách",
+              "Kiểm tra và chạy"
+            ]
           }
         ]
       },
@@ -1044,20 +2503,59 @@
             "t": "Máy chủ Samba",
             "w": 5,
             "e": "S",
-            "k": ["Chia sẻ và quyền", "Người dùng Samba", "Tham gia miền"],
-            "m": ["testparm", "smbpasswd", "smbclient"],
+            "k": [
+              "Chia sẻ và quyền",
+              "Người dùng Samba",
+              "Tham gia miền"
+            ],
+            "m": [
+              "testparm",
+              "smbpasswd",
+              "smbclient"
+            ],
             "lt": "Thư mục chung cho phòng kế toán",
-            "ck": ["Chỉ nhóm ketoan ghi được", "Khách chỉ đọc thư mục chung", "testparm không báo lỗi"]
+            "ck": [
+              "Chỉ nhóm ketoan ghi được",
+              "Khách chỉ đọc được thư mục biểu mẫu",
+              "testparm không báo lỗi, quyền trên ổ hợp lý"
+            ],
+            "th": "Phòng kế toán dùng Windows và cần một thư mục chung trên máy chủ Linux. Chỉ kế toán được ghi, còn mọi người trong công ty đọc được thư mục biểu mẫu mà không cần tài khoản.",
+            "b": [
+              "Hai lớp quyền",
+              "Khai báo chia sẻ",
+              "Đặt quyền thư mục",
+              "Tạo mật khẩu Samba",
+              "Chạy và thử"
+            ]
           },
           {
             "c": "209.2",
             "t": "Máy chủ NFS",
             "w": 3,
-            "e": "V",
-            "k": ["Xuất thư mục", "Ánh xạ root", "Gắn từ máy khách"],
-            "m": ["exportfs", "showmount", "nfsstat"],
+            "e": "S",
+            "k": [
+              "Xuất thư mục",
+              "Ánh xạ root",
+              "Gắn từ máy khách"
+            ],
+            "m": [
+              "exportfs",
+              "showmount",
+              "nfsstat"
+            ],
             "lt": "Chia sẻ /home cho 2 máy",
-            "ck": ["Máy khách gắn được", "root máy khách bị hạn chế", "Máy lạ bị từ chối"]
+            "ck": [
+              "Hai máy khách gắn được và đọc ghi được",
+              "root của máy khách bị hạn chế",
+              "Máy lạ bị từ chối"
+            ],
+            "th": "Hai máy tính toán cần dùng chung thư mục home để người dùng ngồi máy nào cũng thấy dữ liệu của mình. Bạn chia sẻ qua NFS, chỉ cho đúng hai máy đó và hạn chế quyền root của chúng.",
+            "b": [
+              "Viết /etc/exports",
+              "Chạy và nạp lại",
+              "Gắn từ máy khách",
+              "Thử quyền root"
+            ]
           }
         ]
       },
@@ -1069,41 +2567,115 @@
             "c": "210.1",
             "t": "Cấu hình DHCP",
             "w": 2,
-            "e": "V",
-            "k": ["Dải cấp phát", "Địa chỉ cố định", "DHCP relay và radvd"],
-            "m": ["dhcpd"],
+            "e": "S",
+            "k": [
+              "Dải cấp phát",
+              "Địa chỉ cố định",
+              "DHCP relay và radvd"
+            ],
+            "m": [
+              "dhcpd"
+            ],
             "lt": "Cấp IP tự động cho văn phòng",
-            "ck": ["Máy khách nhận IP trong dải", "Máy in luôn nhận cùng IP"]
+            "ck": [
+              "Máy khách nhận IP trong dải",
+              "Máy in luôn nhận cùng IP"
+            ],
+            "th": "Văn phòng đặt IP bằng tay nên hai máy trùng địa chỉ là chuyện hằng tuần. Bạn dựng máy chủ DHCP để máy tính nhận IP tự động, riêng máy in phải luôn có cùng một địa chỉ.",
+            "b": [
+              "Bốn bước xin địa chỉ",
+              "Viết cấu hình",
+              "Giữ địa chỉ cho máy in",
+              "Chọn card rồi chạy",
+              "Thử từ máy khách"
+            ]
           },
           {
             "c": "210.2",
             "t": "Xác thực với PAM",
             "w": 3,
             "e": "S",
-            "k": ["Các loại và cờ điều khiển", "Chính sách mật khẩu", "SSSD"],
-            "m": ["pam_unix", "pam_limits"],
+            "k": [
+              "Các loại và cờ điều khiển",
+              "Chính sách mật khẩu",
+              "SSSD"
+            ],
+            "m": [
+              "pam_unix",
+              "pam_limits"
+            ],
             "lt": "Khóa tài khoản sau 5 lần sai",
-            "ck": ["Mật khẩu tối thiểu 12 ký tự", "Khóa sau 5 lần sai", "root vẫn đăng nhập được tại máy"]
+            "ck": [
+              "Mật khẩu tối thiểu 12 ký tự",
+              "Khóa sau 5 lần sai",
+              "root không bị khóa, thời gian khóa 10 phút"
+            ],
+            "th": "Nhật ký cho thấy có người thử hàng trăm mật khẩu vào tài khoản nhân viên, và nhiều người vẫn đặt mật khẩu 6 ký tự. Bạn siết chính sách bằng PAM mà không tự khóa mình ở ngoài.",
+            "b": [
+              "Cách PAM làm việc",
+              "Để sẵn lối về",
+              "Độ dài mật khẩu",
+              "Khóa sau nhiều lần sai",
+              "Thử và mở khóa"
+            ]
           },
           {
             "c": "210.3",
             "t": "Dùng LDAP từ máy khách",
             "w": 2,
             "e": "S",
-            "k": ["Tìm và lọc", "Thêm, xóa và đổi mật khẩu"],
-            "m": ["ldapsearch", "ldapadd", "ldappasswd"],
+            "k": [
+              "Tìm và lọc",
+              "Thêm, xóa và đổi mật khẩu"
+            ],
+            "m": [
+              "ldapsearch",
+              "ldapadd",
+              "ldappasswd"
+            ],
             "lt": "Tra cứu và thêm nhân viên",
-            "ck": ["Lọc đúng phòng kỹ thuật", "Thêm được nhân viên mới"]
+            "ck": [
+              "Lọc đúng phòng kỹ thuật",
+              "Thêm được nhân viên mới",
+              "Hoa đăng nhập được bằng mật khẩu mới"
+            ],
+            "th": "Danh bạ nhân viên nằm trên máy chủ LDAP. Phòng nhân sự cần danh sách phòng kỹ thuật và nhờ bạn thêm một người mới vào danh bạ ngay trong sáng nay.",
+            "b": [
+              "Cây và tên đầy đủ",
+              "Tìm kiếm",
+              "Lọc nhiều điều kiện",
+              "Thêm người mới",
+              "Đặt mật khẩu"
+            ]
           },
           {
             "c": "210.4",
             "t": "Cấu hình máy chủ OpenLDAP",
             "w": 4,
             "e": "S",
-            "k": ["Cây thư mục và LDIF", "Quyền truy cập", "Sao lưu dữ liệu"],
-            "m": ["slapd", "slapadd", "slapcat"],
+            "k": [
+              "Cây thư mục và LDIF",
+              "Quyền truy cập",
+              "Sao lưu dữ liệu"
+            ],
+            "m": [
+              "slapd",
+              "slapadd",
+              "slapcat"
+            ],
             "lt": "Dựng danh bạ nhân viên",
-            "ck": ["Cây dc=cong-ty,dc=test đúng", "Người dùng chỉ sửa mật khẩu mình", "Sao lưu ra LDIF"]
+            "ck": [
+              "Cây dữ liệu đúng",
+              "Người dùng chỉ sửa được mật khẩu của mình",
+              "Đã sao lưu ra LDIF"
+            ],
+            "th": "Công ty đang có danh bạ trong một bảng tính và muốn chuyển sang LDAP. slapd vừa cài xong nhưng còn trống, và quyền truy cập đang quá rộng: ai cũng đọc được mật khẩu đã băm.",
+            "b": [
+              "Hai nơi chứa dữ liệu",
+              "Dựng cây bằng LDIF",
+              "Siết quyền truy cập",
+              "Sao lưu"
+            ]
           }
         ]
       },
@@ -1116,30 +2688,81 @@
             "t": "Vận hành máy chủ thư",
             "w": 4,
             "e": "S",
-            "k": ["Cấu hình Postfix", "Tên miền ảo", "TLS cơ bản"],
-            "m": ["postconf", "postqueue"],
+            "k": [
+              "Cấu hình Postfix",
+              "Tên miền ảo",
+              "TLS cơ bản"
+            ],
+            "m": [
+              "postconf",
+              "postqueue"
+            ],
             "lt": "Máy chủ thư cho tên miền ảo",
-            "ck": ["Nhận được thư cho 2 tên miền", "Không chuyển tiếp cho người lạ", "TLS đã bật"]
+            "ck": [
+              "Nhận được thư cho hai tên miền",
+              "Không chuyển tiếp cho người lạ",
+              "TLS đã bật"
+            ],
+            "th": "Công ty có hai tên miền, mỗi tên miền có một địa chỉ liên hệ. Máy chủ thư hiện bị liệt vào danh sách đen vì chuyển thư hộ bất kỳ ai. Bạn cấu hình lại Postfix cho đúng.",
+            "b": [
+              "Xem cấu hình hiện tại",
+              "Chặn chuyển tiếp cho người lạ",
+              "Hai tên miền ảo",
+              "Bật TLS",
+              "Chạy thử và xem hàng đợi"
+            ]
           },
           {
             "c": "211.2",
             "t": "Lọc và phân phối thư",
             "w": 2,
             "e": "S",
-            "k": ["Bộ lọc Sieve", "Trả lời tự động"],
-            "m": ["sievec"],
+            "k": [
+              "Bộ lọc Sieve",
+              "Trả lời tự động"
+            ],
+            "m": [
+              "sievec"
+            ],
             "lt": "Tự phân loại thư",
-            "ck": ["Hóa đơn vào thư mục riêng", "Thư vắng mặt gửi tự động"]
+            "ck": [
+              "Hóa đơn vào thư mục riêng",
+              "Thư vắng mặt gửi tự động"
+            ],
+            "th": "Hộp thư chung nhận lẫn hóa đơn, quảng cáo và thư khách hàng. Kế toán thường bỏ sót hóa đơn. Tuần sau bạn lại nghỉ phép nên cần trả lời tự động cho người gửi.",
+            "b": [
+              "Đường đi của một bức thư",
+              "Viết bộ lọc",
+              "Trả lời vắng mặt",
+              "Biên dịch và thử"
+            ]
           },
           {
             "c": "211.3",
             "t": "Truy cập hộp thư",
             "w": 2,
             "e": "S",
-            "k": ["IMAP và POP3", "Cấu hình Dovecot"],
-            "m": ["doveadm", "doveconf"],
+            "k": [
+              "IMAP và POP3",
+              "Cấu hình Dovecot"
+            ],
+            "m": [
+              "doveadm",
+              "doveconf"
+            ],
             "lt": "Đọc thư qua IMAP",
-            "ck": ["Đăng nhập IMAPS được", "Không nhận mật khẩu khi chưa mã hóa"]
+            "ck": [
+              "Đăng nhập IMAPS được",
+              "Không nhận mật khẩu khi chưa mã hóa"
+            ],
+            "th": "Nhân viên đọc thư bằng điện thoại và máy tính qua IMAP. Dovecot đang cho gửi mật khẩu không mã hóa, ai bắt gói trong quán cà phê cũng đọc được. Bạn bắt buộc dùng TLS.",
+            "b": [
+              "IMAP và POP3",
+              "Thử như kẻ nghe lén thấy",
+              "Bật TLS",
+              "Cấm mật khẩu khi chưa mã hóa",
+              "Kiểm tra"
+            ]
           }
         ]
       },
@@ -1151,51 +2774,145 @@
             "c": "212.1",
             "t": "Cấu hình bộ định tuyến",
             "w": 3,
-            "e": "V",
-            "k": ["NAT và chuyển cổng", "Lọc gói", "Lưu quy tắc"],
-            "m": ["iptables", "ip6tables", "sysctl"],
+            "e": "S",
+            "k": [
+              "NAT và chuyển cổng",
+              "Lọc gói",
+              "Lưu quy tắc"
+            ],
+            "m": [
+              "iptables",
+              "ip6tables",
+              "sysctl"
+            ],
             "lt": "Chia sẻ Internet và mở một cổng",
-            "ck": ["Mạng trong ra ngoài được", "Cổng 8080 về máy web", "Quy tắc còn sau khởi động lại"]
+            "ck": [
+              "Mạng trong ra ngoài được",
+              "Cổng 8080 về máy web, các cổng khác bị chặn",
+              "Quy tắc còn sau khởi động lại"
+            ],
+            "th": "Văn phòng nhỏ chỉ có một địa chỉ IP công cộng. may01 đứng giữa mạng trong và Internet. Bạn cho cả văn phòng ra ngoài qua nó và mở đúng một cổng để khách vào được máy web bên trong.",
+            "b": [
+              "Bật chuyển tiếp gói",
+              "Cho mạng trong ra ngoài",
+              "Chuyển cổng vào máy web",
+              "Lọc gói đi qua",
+              "Lưu quy tắc"
+            ]
           },
           {
             "c": "212.2",
             "t": "Máy chủ FTP",
             "w": 2,
             "e": "S",
-            "k": ["Chủ động và bị động", "Người dùng ẩn danh", "Nhốt thư mục"],
-            "m": ["vsftpd"],
+            "k": [
+              "Chủ động và bị động",
+              "Người dùng ẩn danh",
+              "Nhốt thư mục"
+            ],
+            "m": [
+              "vsftpd"
+            ],
             "lt": "FTP chỉ đọc cho đối tác",
-            "ck": ["Đối tác chỉ đọc được", "Không ra khỏi thư mục riêng", "Tắt đăng nhập ẩn danh"]
+            "ck": [
+              "Đối tác chỉ đọc được",
+              "Không ra khỏi thư mục riêng",
+              "Tắt đăng nhập ẩn danh"
+            ],
+            "th": "Một đối tác cũ chỉ dùng được FTP để lấy bảng giá mỗi ngày. Bạn phải mở cho họ, nhưng chỉ đọc, không thấy thư mục khác, và không cho người ẩn danh vào.",
+            "b": [
+              "FTP dùng hai kết nối",
+              "Tắt ẩn danh, bật tài khoản của máy",
+              "Chỉ đọc và nhốt trong thư mục nhà",
+              "Chạy và thử",
+              "Lựa chọn khác"
+            ]
           },
           {
             "c": "212.3",
             "t": "Bảo mật SSH",
             "w": 4,
             "e": "S",
-            "k": ["Chỉ dùng khóa", "Giới hạn người dùng", "Chuyển tiếp cổng"],
-            "m": ["sshd", "ssh-keygen"],
+            "k": [
+              "Chỉ dùng khóa",
+              "Giới hạn người dùng",
+              "Chuyển tiếp cổng"
+            ],
+            "m": [
+              "sshd",
+              "ssh-keygen"
+            ],
             "lt": "Siết chặt SSH mà không tự khóa mình",
-            "ck": ["root không đăng nhập được", "Mật khẩu đã tắt", "Chỉ nhóm ops được vào"]
+            "ck": [
+              "root không đăng nhập được, mật khẩu đã tắt",
+              "Chỉ nhóm ops được vào",
+              "Bạn vẫn đăng nhập được bằng khóa"
+            ],
+            "th": "Máy chủ SSH đang mở cho root và nhận mật khẩu. Bạn siết lại theo tiêu chuẩn của công ty. Rủi ro lớn nhất là tự khóa mình ở ngoài, nên thứ tự các bước rất quan trọng.",
+            "b": [
+              "Tạo khóa và thử trước",
+              "Vào nhóm được phép",
+              "Viết cấu hình",
+              "Kiểm tra rồi nạp lại",
+              "Chuyển tiếp cổng"
+            ]
           },
           {
             "c": "212.4",
             "t": "Công việc bảo mật",
             "w": 3,
             "e": "S",
-            "k": ["Theo dõi lỗ hổng", "Chặn dò mật khẩu", "Kiểm tra cổng"],
-            "m": ["fail2ban-client", "nmap", "nc"],
+            "k": [
+              "Theo dõi lỗ hổng",
+              "Chặn dò mật khẩu",
+              "Kiểm tra cổng"
+            ],
+            "m": [
+              "fail2ban-client",
+              "nmap",
+              "nc"
+            ],
             "lt": "Phát hiện và chặn dò mật khẩu",
-            "ck": ["IP dò mật khẩu bị đưa vào danh sách chặn", "Tìm ra cổng mở trái phép"]
+            "ck": [
+              "Tìm ra cổng lạ và tắt hẳn dịch vụ",
+              "fail2ban đang canh SSH",
+              "IP dò mật khẩu bị đưa vào danh sách chặn"
+            ],
+            "th": "Log SSH đầy dòng đăng nhập sai từ một địa chỉ lạ. Cùng lúc, hệ thống giám sát báo máy có một cổng mở không ai khai báo. Bạn chặn kẻ dò mật khẩu và tìm ra chương trình mở cổng đó.",
+            "b": [
+              "Đọc dấu vết",
+              "Bật fail2ban cho SSH",
+              "Quét cổng của chính mình",
+              "Lần ra chương trình",
+              "Theo dõi lỗ hổng"
+            ]
           },
           {
             "c": "212.5",
             "t": "Mạng riêng ảo OpenVPN",
             "w": 2,
-            "e": "V",
-            "k": ["Khóa và chứng chỉ", "Kết nối hai điểm"],
-            "m": ["openvpn"],
+            "e": "S",
+            "k": [
+              "Khóa và chứng chỉ",
+              "Kết nối hai điểm"
+            ],
+            "m": [
+              "openvpn"
+            ],
             "lt": "Nối nhân viên từ xa vào nội bộ",
-            "ck": ["Đường hầm đã lên", "Truy cập được web nội bộ", "Thu hồi được một chứng chỉ"]
+            "ck": [
+              "Đường hầm đã lên",
+              "Lan vào được web nội bộ",
+              "Chứng chỉ của Minh đã bị thu hồi"
+            ],
+            "th": "Lan làm việc ở nhà và cần vào trang nội bộ. Mở trang đó ra Internet là quá rủi ro, nên bạn dựng đường hầm OpenVPN. Minh vừa nghỉ việc, chứng chỉ của Minh phải bị vô hiệu ngay.",
+            "b": [
+              "Tạo nơi cấp chứng chỉ",
+              "Cấp chứng chỉ",
+              "Thu hồi chứng chỉ của Minh",
+              "Chạy máy chủ",
+              "Nối từ nhà"
+            ]
           }
         ]
       }

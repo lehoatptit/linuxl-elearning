@@ -125,15 +125,15 @@ export default class TrangChu extends Component {
         ts: e.ts.map(([n, w]) => ({ n, w, p: (w / 26) * 100 + '%', b: w >= 11 ? '#8db4ff' : '#3f66b8' })),
       })),
       pipe: [
-        ['Trình duyệt', 'Đề bài và terminal nằm trên cùng một trang, không cần cài gì.'],
-        ['Bộ quản lý lab', 'Tạo máy, đếm giờ, chấm bài và xóa máy khi xong.'],
-        ['Sandbox của bạn', 'Container chạy qua gVisor, tách khỏi máy chủ và các người học khác.'],
+        ['Đề bài', 'Tình huống, từng bước, gợi ý và lời giải nằm cạnh terminal.'],
+        ['Máy Linux của bạn', 'Debian 12 thật, có quyền root, chạy trong tab trình duyệt của bạn.'],
+        ['Chấm bài', 'Hệ thống kiểm tra trạng thái thật của máy và nói rõ chỗ chưa đạt.'],
       ].map(([t, d], i) => ({ t, d, more: i < 2 })),
       specs: [
-        ['0,5 CPU', 'cho mỗi máy'],
-        ['512 MB RAM', 'và 1 GB ổ đĩa'],
+        ['Không cần cài gì', 'chỉ cần trình duyệt trên máy tính'],
+        ['512 MB RAM', 'và 3 GB ổ đĩa cho mỗi máy'],
         ['Không có Internet', 'gói phần mềm lấy từ kho nội bộ'],
-        ['Tự tắt sau 10 phút', 'khi bạn không gõ gì'],
+        ['Khoảng 40 MB', 'tải về ở lần mở đầu tiên'],
       ].map(([n, t]) => ({ n, t })),
     };
   }
@@ -198,8 +198,8 @@ export default class TrangChu extends Component {
                 tự động.
               </p>
               <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                <a className="b b1" href="/phong-lab/">
-                  Làm thử một lab
+                <a className="b b1" href="/phong-lab/?bai=K9&amp;chay">
+                  Bắt đầu thực hành
                 </a>
                 <a className="b b2" href="/lo-trinh/">
                   Xem lộ trình
@@ -463,7 +463,7 @@ export default class TrangChu extends Component {
           <div className="w" style={{ position: 'relative', paddingTop: '320px', paddingBottom: '96px' }}>
             <h2 className="h2">Mỗi người học một máy riêng, làm hỏng cũng không sao</h2>
             <p style={{ margin: '0 0 52px', maxWidth: '38em', fontSize: '18px', color: '#a9b7ca' }}>
-              Máy được tạo khi bạn bấm bắt đầu và bị xóa khi bạn kết thúc. Người khác không thấy máy của bạn.
+              Máy được tạo khi bạn bấm bắt đầu và mất khi bạn đóng trang. Người khác không thấy máy của bạn.
             </p>
             <div className="pipe" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               {v.pipe.map((p, i) => (
@@ -556,8 +556,8 @@ export default class TrangChu extends Component {
             <h2 className="h" style={{ flex: '1 1 560px', fontSize: 'clamp(36px, 5.4vw, 78px)' }}>
               Website đang báo lỗi 403. Bạn kiểm tra gì trước?
             </h2>
-            <a className="b b1" href="/phong-lab/">
-              Mở terminal
+            <a className="b b1" href="/phong-lab/?bai=K9&amp;chay">
+              Mở máy và sửa lỗi này
             </a>
           </div>
         </section>
@@ -574,8 +574,8 @@ export default class TrangChu extends Component {
             }}
           >
             <span style={{ flex: '1 1 480px', maxWidth: '820px' }}>
-              Số liệu trong khung lab là mô phỏng. Nội dung theo mục tiêu thi do Linux Professional Institute
-              công bố, website không liên kết với tổ chức này.
+              Khung terminal ở đầu trang là ví dụ minh họa. Nội dung theo mục tiêu thi do Linux Professional
+              Institute công bố, website không liên kết với tổ chức này.
             </span>
             <span style={{ display: 'flex', gap: '26px' }}>
               <a href="/lo-trinh/">Lộ trình</a>

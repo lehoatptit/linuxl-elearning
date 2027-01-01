@@ -1,0 +1,715 @@
+=== 210.1
+~ Văn phòng đặt IP bằng tay nên hai máy trùng địa chỉ là chuyện hằng tuần. Bạn dựng máy chủ DHCP để máy tính nhận IP tự động, riêng máy in phải luôn có cùng một địa chỉ.
+? may01 là `10.60.0.1`, card văn phòng là `lan0`, mạng `10.60.0.0/24`.
+? Dải cấp phát: `10.60.0.100` tới `10.60.0.150`.
+? Máy in có MAC `02:00:00:00:00:99`, cần IP `10.60.0.9`.
+? Cho máy khách xin IP bằng lệnh `xin-ip maytinh` hoặc `xin-ip mayin`.
+# Bốn bước xin địa chỉ
+Máy khách hỏi cả mạng (Discover), máy chủ đề nghị (Offer), máy khách nhận (Request), máy chủ xác nhận (Ack).
+# Viết cấu hình
+Khối `subnet` khai báo mạng, `range` là dải cấp phát, `option routers` là gateway, `option domain-name-servers` là DNS. Thời gian thuê tính bằng giây.
+$ sudo nano /etc/dhcp/dhcpd.conf
+# Giữ địa chỉ cho máy in
+Khối `host` ghép địa chỉ MAC với IP. IP cố định phải nằm ngoài dải cấp phát.
+# Chọn card rồi chạy
+Chỉ nghe trên card văn phòng, khai báo trong `/etc/default/isc-dhcp-server`.
+$ sudo dhcpd -t -cf /etc/dhcp/dhcpd.conf
+$ sudo systemctl restart isc-dhcp-server
+# Thử từ máy khách
+Danh sách địa chỉ đã cấp nằm trong `/var/lib/dhcp/dhcpd.leases`. Nếu máy khách ở mạng khác, cần `dhcrelay` chuyển tiếp yêu cầu. Với IPv6, `radvd` quảng bá mạng để máy tự tạo địa chỉ.
+$ xin-ip maytinh
+$ xin-ip mayin
+$ cat /var/lib/dhcp/dhcpd.leases
+> host may-in { hardware ethernet 02:00:00:00:00:99; fixed-address 10.60.0.9; }
+> Trong /etc/default/isc-dhcp-server: INTERFACESv4="lan0"
+! Hai máy chủ DHCP trong một mạng sẽ cấp địa chỉ lung tung. Đừng cắm lab vào mạng thật.
+! Dịch vụ không chạy khi không có khối `subnet` nào khớp với IP của card.
+=chuan-bi
+systemctl stop isc-dhcp-server 2>/dev/null; ip link add lan0 type bridge; ip addr add 10.60.0.1/24 dev lan0; ip link set lan0 up; for x in 'maytinh 02:00:00:00:00:51' 'mayin 02:00:00:00:00:99'; do set -- $x; ip netns add $1; ip -n $1 link set lo up; ip link add v-$1 type veth peer name eth0 netns $1; ip link set v-$1 master lan0 up; ip -n $1 link set eth0 address $2; ip -n $1 link set eth0 up; done
+printf 'default-lease-time 600;\nmax-lease-time 7200;\n' > /etc/dhcp/dhcpd.conf; printf 'INTERFACESv4=""\nINTERFACESv6=""\n' > /etc/default/isc-dhcp-server; : > /var/lib/dhcp/dhcpd.leases
+cat > /opt/hoclinux/dh.sh <<'X'
+#!/bin/bash
+[[ $reason == BOUND || $reason == REBOOT ]] && { ip addr flush dev $interface; ip addr add $new_ip_address/24 dev $interface; [[ $new_routers ]] && ip route replace default via $new_routers; }; exit 0
+X
+cat > /usr/local/bin/xin-ip <<'X'
+#!/bin/bash
+[[ $1 == maytinh || $1 == mayin ]] || { echo 'Dùng: xin-ip maytinh hoặc xin-ip mayin'; exit 2; }
+sudo ip -n $1 addr flush dev eth0 scope global; sudo rm -f /run/dh-$1.l
+sudo ip netns exec $1 timeout ${2:-12} dhclient -1 -v -d -sf /opt/hoclinux/dh.sh -lf /run/dh-$1.l -pf /run/dh-$1.p eth0 2>&1 | grep --line-buffered '^DHCP\|^bound\|^No' | while read -r d; do echo "$d"; [[ $d == bound* || $d == No* ]] && { sudo pkill -F /run/dh-$1.p; break; }; done
+sudo ip -n $1 -4 -br addr show eth0
+X
+chmod 755 /opt/hoclinux/dh.sh /usr/local/bin/xin-ip
+=kiem Máy khách nhận IP trong dải
+systemctl is-active -q isc-dhcp-server || loi "Dịch vụ isc-dhcp-server chưa chạy."; xin-ip maytinh 15 >/dev/null 2>&1; i=$(ip -n maytinh -4 -br addr show eth0 | awk '{print $3}'); n=${i#10.60.0.}; n=${n%/*}; [[ $i == 10.60.0.* ]] && (( n >= 100 && n <= 150 )) || loi "Máy tính nhận được IP: ${i:-không có}."; ip -n maytinh route | grep -q 'default via 10.60.0.1' || loi "Máy tính chưa nhận được gateway 10.60.0.1."
+=kiem Máy in luôn nhận cùng IP
+xin-ip mayin 15 >/dev/null 2>&1; i=$(ip -n mayin -4 -br addr show eth0 | awk '{print $3}'); [[ $i == 10.60.0.9/* ]] || loi "Máy in nhận được IP: ${i:-không có}."
+=giai
+sudo tee /etc/dhcp/dhcpd.conf > /dev/null <<'X'
+default-lease-time 600;
+max-lease-time 7200;
+authoritative;
+subnet 10.60.0.0 netmask 255.255.255.0 {
+  range 10.60.0.100 10.60.0.150;
+  option routers 10.60.0.1;
+  option domain-name-servers 10.60.0.1;
+}
+host may-in {
+  hardware ethernet 02:00:00:00:00:99;
+  fixed-address 10.60.0.9;
+}
+X
+sudo sed -i 's/^INTERFACESv4=.*/INTERFACESv4="lan0"/' /etc/default/isc-dhcp-server
+sudo dhcpd -t -cf /etc/dhcp/dhcpd.conf
+sudo systemctl restart isc-dhcp-server
+sleep 2
+xin-ip maytinh
+xin-ip mayin
+=== 210.2
+~ Nhật ký cho thấy có người thử hàng trăm mật khẩu vào tài khoản nhân viên, và nhiều người vẫn đặt mật khẩu 6 ký tự. Bạn siết chính sách bằng PAM mà không tự khóa mình ở ngoài.
+? Tài khoản để thử: `nhanvien`, mật khẩu hiện tại là `Lab-Dung-2102`.
+? Khóa 10 phút sau 5 lần sai. Mật khẩu mới dài ít nhất 12 ký tự.
+# Cách PAM làm việc
+Mỗi dịch vụ có file trong `/etc/pam.d`. Dòng cấu hình gồm loại (auth, account, password, session), cờ điều khiển và module. `required` phải đạt nhưng vẫn chạy tiếp, `requisite` hỏng là dừng, `sufficient` đạt là đủ.
+$ cat /etc/pam.d/common-auth
+# Để sẵn lối về
+Trước khi sửa PAM, mở thêm một shell root và giữ nguyên cho tới khi thử xong.
+$ sudo cp -a /etc/pam.d /root/pam.d.cu
+# Độ dài mật khẩu
+Module `pam_pwquality` đọc `/etc/security/pwquality.conf`.
+$ sudo nano /etc/security/pwquality.conf
+# Khóa sau nhiều lần sai
+Đặt `deny` và `unlock_time` trong `/etc/security/faillock.conf`. Sau đó thêm `pam_faillock` vào trước và sau `pam_unix` trong `common-auth`, và một dòng trong `common-account`.
+$ sudo nano /etc/security/faillock.conf
+$ sudo nano /etc/pam.d/common-auth
+# Thử và mở khóa
+`faillock` xem số lần sai và mở khóa. Với tài khoản tập trung từ LDAP hay AD, dịch vụ `sssd` cung cấp module `pam_sss`. Giới hạn số tiến trình và số file mở dùng `pam_limits` với `/etc/security/limits.conf`.
+$ su - nhanvien
+$ sudo faillock --user nhanvien
+$ sudo faillock --user nhanvien --reset
+> common-auth theo thứ tự: required pam_faillock.so preauth, dòng pam_unix với success=2, rồi [default=die] pam_faillock.so authfail, sau đó là pam_deny.
+> success=2 nghĩa là khi đúng mật khẩu thì nhảy qua 2 dòng kế tiếp, vì bạn vừa thêm một dòng authfail.
+! Đừng bật `even_deny_root`. Kẻ tấn công chỉ cần gõ sai 5 lần là khóa được cả bạn.
+! Sai số ở `success=` có thể làm mọi mật khẩu đều được chấp nhận. Luôn thử cả mật khẩu sai.
+=chuan-bi
+id nhanvien >/dev/null 2>&1 || useradd -m -s /bin/bash nhanvien; echo 'nhanvien:Lab-Dung-2102' | chpasswd; faillock --user nhanvien --reset 2>/dev/null; true
+=kiem Mật khẩu tối thiểu 12 ký tự
+grep -q pam_pwquality /etc/pam.d/common-password || loi "common-password không còn dùng pam_pwquality."; m=$(sed -n 's/^ *minlen *= *//p' /etc/security/pwquality.conf | tail -1); [[ ${m:-8} -ge 12 ]] || grep -Eq 'pam_pwquality.*minlen=(1[2-9]|[2-9][0-9])' /etc/pam.d/common-password || loi "minlen đang là ${m:-mặc định (8)}."
+=kiem Khóa sau 5 lần sai
+thu() { echo "$1" | setsid -w sudo -u hocvien su nhanvien -c 'echo vao-duoc' 2>/dev/null | grep -q vao-duoc; }; faillock --user nhanvien --reset 2>/dev/null; thu Lab-Dung-2102 || loi "Mật khẩu đúng cũng không vào được."; for i in 1 2 3; do ! thu sai-$i || loi "Mật khẩu sai vẫn vào được. Sửa lại PAM ngay."; done; thu Lab-Dung-2102 || { faillock --user nhanvien --reset; loi "Tài khoản bị khóa quá sớm, mới sai 3 lần."; }; for i in 1 2 3 4 5; do thu sai-$i; done; ! thu Lab-Dung-2102; k=$?; faillock --user nhanvien --reset 2>/dev/null; [[ $k == 0 ]] || loi "Sai 5 lần liên tiếp mà vẫn đăng nhập được."
+=kiem root không bị khóa, thời gian khóa 10 phút
+! { grep -Eq '^ *even_deny_root' /etc/security/faillock.conf || grep -Eq '^[^#]*pam_faillock.*even_deny_root' /etc/pam.d/common-auth; } || loi "even_deny_root đang bật nên root cũng có thể bị khóa."; u=$(sed -n 's/^ *unlock_time *= *//p' /etc/security/faillock.conf | tail -1); [[ ${u:-$(grep -oE 'unlock_time=[0-9]+' /etc/pam.d/common-auth | head -1 | cut -d= -f2)} == 600 ]] || [[ -z $u && $(grep -c pam_faillock /etc/pam.d/common-auth) -ge 2 ]] || loi "unlock_time chưa phải 600 giây."; grep -q pam_faillock /etc/pam.d/common-auth || loi "common-auth chưa có pam_faillock."
+=giai
+sudo cp -a /etc/pam.d /root/pam.d.cu
+echo 'minlen = 12' | sudo tee -a /etc/security/pwquality.conf
+printf 'deny = 5\nunlock_time = 600\n' | sudo tee -a /etc/security/faillock.conf
+sudo sed -i 's/^auth.*pam_unix.so.*/auth required pam_faillock.so preauth\nauth [success=2 default=ignore] pam_unix.so nullok\nauth [default=die] pam_faillock.so authfail/' /etc/pam.d/common-auth
+echo 'account required pam_faillock.so' | sudo tee -a /etc/pam.d/common-account
+grep -v '^#' /etc/pam.d/common-auth
+echo sai-roi | su nhanvien -c id
+sudo faillock --user nhanvien
+sudo faillock --user nhanvien --reset
+=== 210.3
+~ Danh bạ nhân viên nằm trên máy chủ LDAP. Phòng nhân sự cần danh sách phòng kỹ thuật và nhờ bạn thêm một người mới vào danh bạ ngay trong sáng nay.
+? Máy chủ: `ldap://localhost`, gốc: `dc=cong-ty,dc=test`. Nhân viên nằm dưới `ou=nhan-vien`.
+? Tài khoản quản trị: `cn=admin,dc=cong-ty,dc=test`, mật khẩu `Lab-Ldap`.
+? Người mới: `uid=hoa`, họ tên `Tran Thi Hoa`, phòng `ky-thuat`, email `hoa@cong-ty.test`, mật khẩu `Hoa-Moi-2103`.
+# Cây và tên đầy đủ
+LDAP xếp dữ liệu thành cây. Mỗi mục có DN duy nhất, đọc từ lá về gốc. Thuộc tính như `uid`, `mail`, `departmentNumber` nằm trong mục đó.
+# Tìm kiếm
+`-x` xác thực đơn giản, `-b` chọn gốc tìm, `-LLL` bỏ phần chú thích. Sau bộ lọc là các thuộc tính muốn in.
+$ ldapsearch -x -LLL -H ldap://localhost -b dc=cong-ty,dc=test '(uid=an)'
+# Lọc nhiều điều kiện
+`&` là và, `|` là hoặc, `!` là không, đặt ở đầu nhóm. Ghi `uid` của nhân viên phòng `ky-thuat` đang làm việc, tức `employeeType=chinh-thuc`, vào `~/ky-thuat.txt`, mỗi dòng một uid.
+$ ldapsearch -x -LLL -b dc=cong-ty,dc=test '(&(departmentNumber=ky-thuat)(DIEU-KIEN))' uid
+# Thêm người mới
+Viết mục mới vào file LDIF rồi dùng `ldapadd`. `-D` là DN đăng nhập, `-W` hỏi mật khẩu.
+$ ldapadd -x -D cn=admin,dc=cong-ty,dc=test -W -f ~/hoa.ldif
+# Đặt mật khẩu
+`ldappasswd` để máy chủ tự băm. `ldapwhoami` thử đăng nhập. Xóa một mục dùng `ldapdelete`.
+$ ldappasswd -x -D cn=admin,dc=cong-ty,dc=test -W -S uid=hoa,ou=nhan-vien,dc=cong-ty,dc=test
+$ ldapwhoami -x -D uid=hoa,ou=nhan-vien,dc=cong-ty,dc=test -W
+> Lấy riêng uid: thêm | sed -n 's/^uid: //p' vào cuối lệnh tìm.
+> Mục mới cần objectClass: inetOrgPerson cùng hai thuộc tính bắt buộc là cn và sn. Xem mục của an để bắt chước.
+! Gõ mật khẩu sau `-w` sẽ lưu nó vào lịch sử lệnh. Dùng `-W` để máy hỏi.
+! Một dòng trống trong LDIF là kết thúc mục. Dư dòng trống ở giữa làm mục bị cắt đôi.
+=chuan-bi
+systemctl stop slapd 2>/dev/null; rm -rf /etc/ldap/slapd.d/* /var/lib/ldap/*; cat > /tmp/c.ldif <<'X'
+dn: cn=config
+objectClass: olcGlobal
+cn: config
+olcPidFile: /run/slapd/slapd.pid
+olcArgsFile: /run/slapd/slapd.args
+
+dn: cn=module{0},cn=config
+objectClass: olcModuleList
+cn: module{0}
+olcModulePath: /usr/lib/ldap
+olcModuleLoad: back_mdb
+
+dn: cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: schema
+
+include: file:///etc/ldap/schema/core.ldif
+include: file:///etc/ldap/schema/cosine.ldif
+include: file:///etc/ldap/schema/nis.ldif
+include: file:///etc/ldap/schema/inetorgperson.ldif
+
+dn: olcDatabase={0}config,cn=config
+objectClass: olcDatabaseConfig
+olcDatabase: {0}config
+olcAccess: to * by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage by * break
+
+dn: olcDatabase={1}mdb,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcMdbConfig
+olcDatabase: {1}mdb
+olcDbDirectory: /var/lib/ldap
+olcDbMaxSize: 33554432
+olcSuffix: dc=cong-ty,dc=test
+olcRootDN: cn=admin,dc=cong-ty,dc=test
+olcRootPW: Lab-Ldap
+olcAccess: to attrs=userPassword by self write by anonymous auth by * none
+olcAccess: to * by * read
+X
+mkdir -p /run/slapd; chown openldap: /run/slapd; slapadd -n0 -F /etc/ldap/slapd.d -l /tmp/c.ldif; 
+python3 - > /tmp/d.ldif <<'X'
+print('dn: dc=cong-ty,dc=test\nobjectClass: dcObject\nobjectClass: organization\no: Cong ty\ndc: cong-ty\n\ndn: ou=nhan-vien,dc=cong-ty,dc=test\nobjectClass: organizationalUnit\nou: nhan-vien\n')
+for u, t, p, l in [('an','Nguyen Van An','ky-thuat','chinh-thuc'),('binh','Le Binh','ke-toan','chinh-thuc'),('chi','Pham Linh Chi','ky-thuat','thuc-tap'),('dung','Vo Dung','ky-thuat','chinh-thuc'),('giang','Do Giang','nhan-su','chinh-thuc'),('khoa','Bui Khoa','ky-thuat','chinh-thuc'),('lam','Ho Lam','ky-thuat','da-nghi')]:
+    print(f'dn: uid={u},ou=nhan-vien,dc=cong-ty,dc=test\nobjectClass: inetOrgPerson\nuid: {u}\ncn: {t}\nsn: {t.split()[0]}\nmail: {u}@cong-ty.test\ndepartmentNumber: {p}\nemployeeType: {l}\n')
+X
+slapadd -n1 -F /etc/ldap/slapd.d -l /tmp/d.ldif; chown -R openldap: /etc/ldap/slapd.d /var/lib/ldap; systemctl start slapd; cho 'ldapsearch -x -H ldap://localhost -s base -b "" >/dev/null' 40
+=kiem Lọc đúng phòng kỹ thuật
+f=$U/ky-thuat.txt; [[ -f $f ]] || loi "Chưa có ~/ky-thuat.txt."; o="$(tr -d ' \r' < $f | grep . | grep -vx hoa | sort | tr '\n' ' ')"; [[ $o == 'an dung khoa ' ]] || loi "Danh sách đang là: ${o:-trống}. Cần đúng nhân viên chính thức của phòng kỹ thuật."
+=kiem Thêm được nhân viên mới
+o="$(ldapsearch -x -LLL -H ldap://localhost -b ou=nhan-vien,dc=cong-ty,dc=test uid=hoa 2>/dev/null)"; [[ -n $o ]] || loi "Chưa có uid=hoa trong danh bạ."; for d in 'cn: Tran Thi Hoa' 'departmentNumber: ky-thuat' 'mail: hoa@cong-ty.test'; do grep -qxi "$d" <<< "$o" || loi "Mục của hoa thiếu \"$d\"."; done
+=kiem Hoa đăng nhập được bằng mật khẩu mới
+ldapwhoami -x -H ldap://localhost -D uid=hoa,ou=nhan-vien,dc=cong-ty,dc=test -w Hoa-Moi-2103 >/dev/null 2>&1 || loi "Đăng nhập bằng uid=hoa chưa được."
+=giai
+ldapsearch -x -LLL -H ldap://localhost -b dc=cong-ty,dc=test '(uid=an)'
+ldapsearch -x -LLL -H ldap://localhost -b dc=cong-ty,dc=test '(&(departmentNumber=ky-thuat)(employeeType=chinh-thuc))' uid | sed -n 's/^uid: //p' > ~/ky-thuat.txt
+cat ~/ky-thuat.txt
+cat > ~/hoa.ldif <<'X'
+dn: uid=hoa,ou=nhan-vien,dc=cong-ty,dc=test
+objectClass: inetOrgPerson
+uid: hoa
+cn: Tran Thi Hoa
+sn: Tran
+mail: hoa@cong-ty.test
+departmentNumber: ky-thuat
+employeeType: chinh-thuc
+X
+ldapadd -x -H ldap://localhost -D cn=admin,dc=cong-ty,dc=test -w Lab-Ldap -f ~/hoa.ldif
+ldappasswd -x -H ldap://localhost -D cn=admin,dc=cong-ty,dc=test -w Lab-Ldap -s Hoa-Moi-2103 uid=hoa,ou=nhan-vien,dc=cong-ty,dc=test
+ldapwhoami -x -H ldap://localhost -D uid=hoa,ou=nhan-vien,dc=cong-ty,dc=test -w Hoa-Moi-2103
+=== 210.4
+~ Công ty đang có danh bạ trong một bảng tính và muốn chuyển sang LDAP. slapd vừa cài xong nhưng còn trống, và quyền truy cập đang quá rộng: ai cũng đọc được mật khẩu đã băm.
+? Gốc dữ liệu: `dc=cong-ty,dc=test`. Quản trị: `cn=admin,dc=cong-ty,dc=test`, mật khẩu `Lab-Ldap`.
+? Cần hai nhánh `ou=nhan-vien` và `ou=nhom`, và hai người `an`, `binh` với mật khẩu `Mk-An-2104`, `Mk-Binh-2104`.
+? File sao lưu: `/root/ldap.ldif`.
+# Hai nơi chứa dữ liệu
+slapd giữ cấu hình trong chính LDAP, ở cây `cn=config`, và dữ liệu ở cây của công ty. Root trên máy đọc và sửa cấu hình qua `ldapi` không cần mật khẩu.
+$ sudo ldapsearch -Q -LLL -Y EXTERNAL -H ldapi:/// -b cn=config olcAccess
+# Dựng cây bằng LDIF
+Tạo mục gốc trước, rồi tới nhánh, rồi tới người. Mỗi mục cách nhau một dòng trống.
+$ nano ~/cay.ldif
+$ ldapadd -x -D cn=admin,dc=cong-ty,dc=test -W -f ~/cay.ldif
+$ sudo slappasswd
+# Siết quyền truy cập
+Quy tắc đọc từ trên xuống, dừng ở dòng khớp đầu tiên. Người dùng cần tự sửa mật khẩu mình, người lạ chỉ được dùng nó để đăng nhập.
+$ sudo ldapmodify -Y EXTERNAL -H ldapi:/// -f ~/quyen.ldif
+# Sao lưu
+`slapcat` xuất toàn bộ dữ liệu ra LDIF, `slapadd` nạp lại khi slapd đã dừng.
+$ sudo slapcat -n 1 -l /root/ldap.ldif
+> quyen.ldif bắt đầu bằng: dn: olcDatabase={1}mdb,cn=config rồi changetype: modify rồi replace: olcAccess
+> Hai quy tắc: {0}to attrs=userPassword by self write by anonymous auth by * none và {1}to * by self read by users read by * none
+! Đặt quy tắc `to *` lên trước thì dòng bảo vệ mật khẩu phía sau không bao giờ được xét.
+! Sửa tay file trong `/etc/ldap/slapd.d` làm sai mã kiểm tra. Luôn dùng `ldapmodify`.
+=chuan-bi
+systemctl stop slapd 2>/dev/null; rm -rf /etc/ldap/slapd.d/* /var/lib/ldap/*; cat > /tmp/c.ldif <<'X'
+dn: cn=config
+objectClass: olcGlobal
+cn: config
+olcPidFile: /run/slapd/slapd.pid
+olcArgsFile: /run/slapd/slapd.args
+
+dn: cn=module{0},cn=config
+objectClass: olcModuleList
+cn: module{0}
+olcModulePath: /usr/lib/ldap
+olcModuleLoad: back_mdb
+
+dn: cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: schema
+
+include: file:///etc/ldap/schema/core.ldif
+include: file:///etc/ldap/schema/cosine.ldif
+include: file:///etc/ldap/schema/nis.ldif
+include: file:///etc/ldap/schema/inetorgperson.ldif
+
+dn: olcDatabase={0}config,cn=config
+objectClass: olcDatabaseConfig
+olcDatabase: {0}config
+olcAccess: to * by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage by * break
+
+dn: olcDatabase={1}mdb,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcMdbConfig
+olcDatabase: {1}mdb
+olcDbDirectory: /var/lib/ldap
+olcDbMaxSize: 33554432
+olcSuffix: dc=cong-ty,dc=test
+olcRootDN: cn=admin,dc=cong-ty,dc=test
+olcRootPW: Lab-Ldap
+olcAccess: to * by * read
+X
+mkdir -p /run/slapd; chown openldap: /run/slapd; slapadd -n0 -F /etc/ldap/slapd.d -l /tmp/c.ldif; chown -R openldap: /etc/ldap/slapd.d /var/lib/ldap; systemctl start slapd; cho 'ldapsearch -x -H ldap://localhost -s base -b "" >/dev/null' 40; rm -f /root/ldap.ldif
+=kiem Cây dữ liệu đúng
+L() { ldapsearch -x -LLL -o ldif-wrap=no -H ldap://localhost -D cn=admin,dc=cong-ty,dc=test -w Lab-Ldap "$@" 2>/dev/null; }; for d in dc=cong-ty,dc=test ou=nhan-vien,dc=cong-ty,dc=test ou=nhom,dc=cong-ty,dc=test uid=an,ou=nhan-vien,dc=cong-ty,dc=test uid=binh,ou=nhan-vien,dc=cong-ty,dc=test; do L -s base -b $d dn | grep -q . || loi "Chưa có mục $d."; done
+=kiem Người dùng chỉ sửa được mật khẩu của mình
+W="ldapwhoami -x -H ldap://localhost"; A=uid=an,ou=nhan-vien,dc=cong-ty,dc=test; B=uid=binh,ou=nhan-vien,dc=cong-ty,dc=test; $W -D $A -w Mk-An-2104 >/dev/null 2>&1 || loi "an chưa đăng nhập được bằng Mk-An-2104."; $W -D $B -w Mk-Binh-2104 >/dev/null 2>&1 || loi "binh chưa đăng nhập được."; P="ldappasswd -x -H ldap://localhost -D $A"; $P -w Mk-An-2104 -s hong $B >/dev/null 2>&1 && { ldappasswd -x -H ldap://localhost -D cn=admin,dc=cong-ty,dc=test -w Lab-Ldap -s Mk-Binh-2104 $B; loi "an đổi được mật khẩu của binh."; }; $P -w Mk-An-2104 -s Tam-2104 $A >/dev/null 2>&1 || loi "an chưa tự đổi được mật khẩu của mình."; $P -w Tam-2104 -s Mk-An-2104 $A >/dev/null 2>&1; ! ldapsearch -x -LLL -H ldap://localhost -b dc=cong-ty,dc=test userPassword 2>/dev/null | grep -q '^userPassword' || loi "Người lạ vẫn đọc được mật khẩu đã băm."
+=kiem Đã sao lưu ra LDIF
+grep -q '^dn: uid=binh,ou=nhan-vien,dc=cong-ty,dc=test' /root/ldap.ldif 2>/dev/null || loi "/root/ldap.ldif chưa có hoặc thiếu dữ liệu."; [[ $(stat -c %a /root/ldap.ldif) == 6?0 ]] || [[ $(stat -c %a /root) == 7?0 ]] || loi "Người khác đọc được file sao lưu."
+=giai
+ma=$(/usr/sbin/slappasswd -s Mk-An-2104); mb=$(/usr/sbin/slappasswd -s Mk-Binh-2104)
+cat > ~/cay.ldif <<X
+dn: dc=cong-ty,dc=test
+objectClass: dcObject
+objectClass: organization
+o: Cong ty
+dc: cong-ty
+
+dn: ou=nhan-vien,dc=cong-ty,dc=test
+objectClass: organizationalUnit
+ou: nhan-vien
+
+dn: ou=nhom,dc=cong-ty,dc=test
+objectClass: organizationalUnit
+ou: nhom
+
+dn: uid=an,ou=nhan-vien,dc=cong-ty,dc=test
+objectClass: inetOrgPerson
+uid: an
+cn: Nguyen Van An
+sn: Nguyen
+userPassword: $ma
+
+dn: uid=binh,ou=nhan-vien,dc=cong-ty,dc=test
+objectClass: inetOrgPerson
+uid: binh
+cn: Le Binh
+sn: Le
+userPassword: $mb
+X
+ldapadd -x -H ldap://localhost -D cn=admin,dc=cong-ty,dc=test -w Lab-Ldap -f ~/cay.ldif
+cat > ~/quyen.ldif <<'X'
+dn: olcDatabase={1}mdb,cn=config
+changetype: modify
+replace: olcAccess
+olcAccess: {0}to attrs=userPassword by self write by anonymous auth by * none
+olcAccess: {1}to * by self read by users read by * none
+X
+sudo ldapmodify -Q -Y EXTERNAL -H ldapi:/// -f ~/quyen.ldif
+sudo slapcat -n 1 -l /root/ldap.ldif
+sudo chmod 600 /root/ldap.ldif
+=== 211.1
+~ Công ty có hai tên miền, mỗi tên miền có một địa chỉ liên hệ. Máy chủ thư hiện bị liệt vào danh sách đen vì chuyển thư hộ bất kỳ ai. Bạn cấu hình lại Postfix cho đúng.
+? Hai tên miền: `cong-ty.test` và `shop.test`.
+? Thư gửi `info@cong-ty.test` vào hộp của `lan`, thư gửi `ban-hang@shop.test` vào hộp của `minh`.
+? may01 là `10.97.0.1`. Máy lạ trên Internet: `sudo ip netns exec ngoai lệnh`. Chứng chỉ có sẵn: `/etc/ssl/certs/thu.pem` và `/etc/ssl/private/thu.key`.
+# Xem cấu hình hiện tại
+`postconf -n` chỉ in các tham số đã đổi so với mặc định. `postconf -e` sửa `main.cf` an toàn hơn mở file bằng tay.
+$ sudo postconf -n
+# Chặn chuyển tiếp cho người lạ
+Máy trong `mynetworks` được gửi thư đi bất kỳ đâu. Giá trị `0.0.0.0/0` nghĩa là cả thế giới, và đó là lý do máy bị lợi dụng gửi thư rác.
+$ sudo postconf -e 'mynetworks = 127.0.0.0/8'
+# Hai tên miền ảo
+Khai báo tên miền trong `virtual_alias_domains`, ghép địa chỉ với hộp thư trong `/etc/postfix/virtual`. `postmap` biến file này thành bảng tra cứu.
+$ sudo nano /etc/postfix/virtual
+$ sudo postmap /etc/postfix/virtual
+# Bật TLS
+`may` nghĩa là mã hóa khi bên kia hỗ trợ.
+$ sudo postconf -e 'smtpd_tls_security_level = may'
+# Chạy thử và xem hàng đợi
+Log nằm ở `/var/log/mail.log`. `postqueue -p` xem thư đang chờ, `postsuper -d` xóa thư kẹt.
+$ sudo systemctl restart postfix
+$ echo thu | mail -s 'Thu thu' info@cong-ty.test
+$ sudo tail /var/log/mail.log
+> virtual_alias_maps = hash:/etc/postfix/virtual
+> Mỗi dòng trong file virtual: info@cong-ty.test lan
+! Sửa `virtual` mà quên `postmap` thì Postfix vẫn dùng bảng cũ.
+! Đừng đưa tên miền ảo vào cả `mydestination`, Postfix sẽ cảnh báo và chuyển sai.
+=chuan-bi
+systemctl stop postfix 2>/dev/null; for u in lan minh; do id $u >/dev/null 2>&1 || useradd -m $u; : > /var/mail/$u; chown $u:mail /var/mail/$u; chmod 660 /var/mail/$u; done; ip netns add ngoai; ip -n ngoai link set lo up; ip link add v-ngoai type veth peer name eth0 netns ngoai; ip addr add 10.97.0.1/24 dev v-ngoai; ip link set v-ngoai up; ip -n ngoai addr add 10.97.0.9/24 dev eth0; ip -n ngoai link set eth0 up
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 90 -subj /CN=may01 -keyout /etc/ssl/private/thu.key -out /etc/ssl/certs/thu.pem 2>/dev/null; chmod 600 /etc/ssl/private/thu.key; rm -f /etc/postfix/virtual*; postconf -X virtual_alias_domains virtual_alias_maps smtpd_tls_cert_file smtpd_tls_key_file mailbox_command 2>/dev/null; postconf -e 'myhostname = may01' 'myorigin = may01' 'mydestination = may01, localhost' 'mynetworks = 0.0.0.0/0' 'inet_interfaces = all' 'inet_protocols = ipv4' 'relayhost =' 'smtpd_tls_security_level = none' 'smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination'; newaliases; systemctl start postfix; cho 'nc -z 127.0.0.1 25'
+cat > /opt/hoclinux/gui.py <<'X'
+import smtplib, sys
+s = smtplib.SMTP('10.97.0.1', 25, timeout=20); s.ehlo('ngoai.test')
+if sys.argv[1] == 'tls': print('co' if s.has_extn('starttls') else 'khong')
+else:
+    try: s.sendmail('la@ngoai.test', [sys.argv[1]], 'Subject: thu ' + sys.argv[2] + '\n\nxin chao\n'); print('nhan')
+    except Exception as e: print('tu choi', e)
+X
+=kiem Nhận được thư cho hai tên miền
+G='ip netns exec ngoai python3 /opt/hoclinux/gui.py'; m=ma$RANDOM; a="$($G info@cong-ty.test $m-a 2>&1 | tail -1)"; [[ $a == nhan ]] || loi "Gửi info@cong-ty.test: $a"; b="$($G ban-hang@shop.test $m-b 2>&1 | tail -1)"; [[ $b == nhan ]] || loi "Gửi ban-hang@shop.test: $b"; cho "grep -q $m-a /var/mail/lan" 30 || loi "Thư gửi info@cong-ty.test không vào hộp của lan."; cho "grep -q $m-b /var/mail/minh" 30 || loi "Thư gửi ban-hang@shop.test không vào hộp của minh."
+=kiem Không chuyển tiếp cho người lạ
+o="$(ip netns exec ngoai python3 /opt/hoclinux/gui.py ai-do@noi-khac.test x 2>&1 | tail -1)"; [[ $o == 'tu choi'* && $o == *5[05][0-9]* || $o == *'Relay access denied'* ]] || loi "Máy lạ vẫn nhờ chuyển thư được. Kết quả: $o"
+=kiem TLS đã bật
+[[ $(ip netns exec ngoai python3 /opt/hoclinux/gui.py tls 2>/dev/null) == co ]] || loi "Máy chủ chưa mời STARTTLS."; openssl s_client -starttls smtp -connect 127.0.0.1:25 < /dev/null 2>/dev/null | grep -q 'BEGIN CERT' || loi "Bắt tay TLS chưa thành công. Xem /var/log/mail.log."
+=giai
+sudo postconf -n | grep mynetworks
+sudo postconf -e 'mynetworks = 127.0.0.0/8'
+sudo postconf -e 'virtual_alias_domains = cong-ty.test, shop.test'
+sudo postconf -e 'virtual_alias_maps = hash:/etc/postfix/virtual'
+printf 'info@cong-ty.test lan\nban-hang@shop.test minh\n' | sudo tee /etc/postfix/virtual
+sudo postmap /etc/postfix/virtual
+sudo postconf -e 'smtpd_tls_cert_file = /etc/ssl/certs/thu.pem' 'smtpd_tls_key_file = /etc/ssl/private/thu.key' 'smtpd_tls_security_level = may'
+sudo systemctl restart postfix
+sleep 3
+echo thu | mail -s 'Thu thu' info@cong-ty.test
+sleep 2
+sudo tail -n 4 /var/log/mail.log
+sudo postqueue -p
+=== 211.2
+~ Hộp thư chung nhận lẫn hóa đơn, quảng cáo và thư khách hàng. Kế toán thường bỏ sót hóa đơn. Tuần sau bạn lại nghỉ phép nên cần trả lời tự động cho người gửi.
+? Hộp thư của bạn là `hocvien@may01`. Bộ lọc nằm trong `~/.dovecot.sieve`.
+? Thư có tiêu đề chứa `Hoa don` phải vào thư mục `HoaDon`.
+? Câu trả lời vắng mặt phải có chữ `nghi phep`.
+# Đường đi của một bức thư
+Postfix nhận thư rồi giao cho `dovecot-lda`. Chương trình này chạy bộ lọc Sieve của người nhận trước khi cất thư vào hộp.
+$ sudo postconf mailbox_command
+# Viết bộ lọc
+Mỗi tính năng dùng thêm phải khai báo bằng `require`. `fileinto` chuyển vào thư mục, `:create` tạo thư mục nếu chưa có.
+$ nano ~/.dovecot.sieve
+# Trả lời vắng mặt
+`vacation` tự nhớ người đã trả lời, `:days` là số ngày mới trả lời lại một người. Nhờ vậy hai hộp thư tự động không gửi qua gửi lại mãi.
+# Biên dịch và thử
+`sievec` báo lỗi cú pháp kèm số dòng.
+$ sievec ~/.dovecot.sieve
+$ echo 'Noi dung' | sudo -u lan mail -s 'Hoa don thang 12' hocvien@may01
+$ doveadm mailbox list
+$ doveadm fetch 'hdr.subject' mailbox HoaDon all
+> Dòng đầu: require ["fileinto", "mailbox", "vacation"];
+> if header :contains "subject" "Hoa don" { fileinto :create "HoaDon"; }
+! Đặt `discard` nhầm điều kiện là mất thư không dấu vết. Hãy chuyển vào thư mục trước, xóa sau.
+! Bộ lọc không chạy khi file `.dovecot.sieve` thuộc về root hoặc sai cú pháp. Xem `/var/log/mail.log`.
+=chuan-bi
+systemctl stop postfix dovecot 2>/dev/null; id lan >/dev/null 2>&1 || useradd -m -s /bin/bash lan; for u in lan hocvien; do rm -rf /home/$u/Maildir; done; rm -f $U/.dovecot.sieve* $U/.dovecot.lda-dupes /var/mail/*; printf 'mail_location = maildir:~/Maildir\nssl = no\nprotocol lda {\n  mail_plugins = $mail_plugins sieve\n}\nplugin {\n  sieve = ~/.dovecot.sieve\n}\npostmaster_address = postmaster@may01\n' > /etc/dovecot/conf.d/99-lab.conf
+postconf -e 'myhostname = may01' 'myorigin = may01' 'mydestination = may01, localhost' 'mynetworks = 127.0.0.0/8' 'inet_interfaces = loopback-only' 'inet_protocols = ipv4' 'mailbox_command = /usr/lib/dovecot/dovecot-lda -f "$SENDER" -a "$RECIPIENT"' 'smtpd_tls_security_level = none'; newaliases; systemctl start postfix dovecot; cho 'nc -z 127.0.0.1 25'
+=kiem Hóa đơn vào thư mục riêng
+m=ma$RANDOM; gui() { echo "noi dung" | (cd /; sudo -u lan mail -s "$1" hocvien@may01); }; gui "Hoa don so $m"; gui "Chao ban $m-b"; cho "grep -rqs 'so $m' $U/Maildir" 50 || loi "Thư thử chưa tới hộp thư. Xem /var/log/mail.log."; cho "grep -rqs '$m-b' $U/Maildir" 30; grep -rqs "so $m" $U/Maildir/.HoaDon || loi "Thư tiêu đề Hoa don không vào thư mục HoaDon."; ! grep -rqs "$m-b" $U/Maildir/.HoaDon || loi "Thư thường cũng bị đưa vào HoaDon."
+=kiem Thư vắng mặt gửi tự động
+rm -f $U/.dovecot.lda-dupes; echo hoi | (cd /; sudo -u lan mail -s "Hoi tham $RANDOM" hocvien@may01); cho "grep -rqis 'nghi phep' /home/lan/Maildir" 50 || loi "Người gửi (lan) chưa nhận được thư trả lời có chữ nghi phep."
+=giai
+cat > ~/.dovecot.sieve <<'X'
+require ["fileinto", "mailbox", "vacation"];
+if header :contains "subject" "Hoa don" {
+  fileinto :create "HoaDon";
+}
+vacation :days 1 :subject "Dang nghi phep" "Toi dang nghi phep toi het ngay 10/01, se tra loi ban sau.";
+X
+sievec ~/.dovecot.sieve
+echo 'Noi dung' | sudo -u lan mail -s 'Hoa don thang 12' hocvien@may01
+sleep 5
+doveadm mailbox list
+=== 211.3
+~ Nhân viên đọc thư bằng điện thoại và máy tính qua IMAP. Dovecot đang cho gửi mật khẩu không mã hóa, ai bắt gói trong quán cà phê cũng đọc được. Bạn bắt buộc dùng TLS.
+? may01 là `10.98.0.1`. Tài khoản thử: `lan`, mật khẩu `Lab-2113`. Trong hộp của lan có sẵn một thư.
+? Chứng chỉ: `/etc/ssl/certs/thu.pem`, khóa: `/etc/ssl/private/thu.key`.
+? Cấu hình của lab nằm trong `/etc/dovecot/conf.d/99-lab.conf`.
+# IMAP và POP3
+IMAP giữ thư trên máy chủ nên nhiều thiết bị cùng thấy. POP3 tải thư về một máy. Cổng có mã hóa là 993 và 995, cổng không mã hóa là 143 và 110.
+$ sudo doveconf -n
+# Thử như kẻ nghe lén thấy
+Trước khi sửa, đăng nhập qua cổng 143 từ máy ngoài vẫn được. Đó là vấn đề cần chặn.
+$ sudo ip netns exec ngoai curl -u lan:Lab-2113 imap://10.98.0.1/INBOX
+# Bật TLS
+Sửa `ssl = required`, khai báo chứng chỉ và khóa. Dấu `<` trước đường dẫn nghĩa là đọc nội dung file.
+$ sudo nano /etc/dovecot/conf.d/99-lab.conf
+# Cấm mật khẩu khi chưa mã hóa
+`disable_plaintext_auth = yes` từ chối đăng nhập cho tới khi kết nối được mã hóa.
+$ sudo doveconf -n
+$ sudo systemctl restart dovecot
+# Kiểm tra
+$ curl -k -u lan:Lab-2113 imaps://10.98.0.1/INBOX?ALL
+$ sudo doveadm auth test lan
+> ssl_cert = </etc/ssl/certs/thu.pem và ssl_key = </etc/ssl/private/thu.key
+> Dovecot dùng giá trị ở dòng cuối cùng nó đọc được, nên kiểm tra bằng doveconf -n.
+! Quên dấu `<` thì Dovecot hiểu đường dẫn là nội dung chứng chỉ và báo lỗi.
+! Thử từ chính máy chủ dễ nhầm: Dovecot coi kết nối nội bộ là an toàn. Hãy thử từ máy khác.
+=chuan-bi
+systemctl stop dovecot 2>/dev/null; id lan >/dev/null 2>&1 || useradd -m -s /bin/bash lan; echo 'lan:Lab-2113' | chpasswd; d=/home/lan/Maildir; mkdir -p $d/{new,cur,tmp}; printf 'From: sep@cong-ty.test\nTo: lan@cong-ty.test\nSubject: Hop luc 9 gio\n\nNho mang bao cao.\n' > $d/new/1.a; chown -R lan: $d; ip netns add ngoai; ip -n ngoai link set lo up; ip link add v-ngoai type veth peer name eth0 netns ngoai; ip addr add 10.98.0.1/24 dev v-ngoai; ip link set v-ngoai up; ip -n ngoai addr add 10.98.0.9/24 dev eth0; ip -n ngoai link set eth0 up
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 90 -subj /CN=may01 -keyout /etc/ssl/private/thu.key -out /etc/ssl/certs/thu.pem 2>/dev/null; chmod 600 /etc/ssl/private/thu.key; printf 'mail_location = maildir:~/Maildir\nssl = no\ndisable_plaintext_auth = no\n' > /etc/dovecot/conf.d/99-lab.conf; systemctl start dovecot; cho 'nc -z 127.0.0.1 143'
+=kiem Đăng nhập IMAPS được
+systemctl is-active -q dovecot || loi "Dovecot chưa chạy."; o="$(ip netns exec ngoai curl -sk -m 20 -u lan:Lab-2113 'imaps://10.98.0.1/INBOX?ALL' 2>&1)"; [[ $o == *SEARCH* ]] || loi "Chưa đăng nhập được qua imaps (cổng 993)."; o="$(ip netns exec ngoai curl -sk -m 20 -u lan:Lab-2113 'imaps://10.98.0.1/INBOX;MAILINDEX=1' 2>&1)"; [[ $o == *'Hop luc 9 gio'* ]] || loi "Đăng nhập được nhưng không đọc được thư."
+=kiem Không nhận mật khẩu khi chưa mã hóa
+o="$(ip netns exec ngoai curl -s -m 15 -u lan:Lab-2113 'imap://10.98.0.1/INBOX?ALL' 2>&1)"; [[ $o != *SEARCH* ]] || loi "Cổng 143 vẫn nhận mật khẩu không mã hóa."; ! ip netns exec ngoai curl -s -m 15 -u lan:Lab-2113 pop3://10.98.0.1/ >/dev/null 2>&1 || loi "Cổng 110 (POP3) vẫn nhận mật khẩu không mã hóa."; [[ $(doveconf -h ssl) == required ]] || loi "ssl đang là $(doveconf -h ssl), cần required."
+=giai
+sudo ip netns exec ngoai curl -s -u lan:Lab-2113 'imap://10.98.0.1/INBOX?ALL'
+sudo tee /etc/dovecot/conf.d/99-lab.conf > /dev/null <<'X'
+mail_location = maildir:~/Maildir
+ssl = required
+ssl_cert = </etc/ssl/certs/thu.pem
+ssl_key = </etc/ssl/private/thu.key
+disable_plaintext_auth = yes
+X
+sudo systemctl restart dovecot
+sleep 3
+sudo ip netns exec ngoai curl -s -u lan:Lab-2113 'imap://10.98.0.1/INBOX?ALL'
+sudo ip netns exec ngoai curl -sk -u lan:Lab-2113 'imaps://10.98.0.1/INBOX?ALL'
+=== 212.1
+~ Văn phòng nhỏ chỉ có một địa chỉ IP công cộng. may01 đứng giữa mạng trong và Internet. Bạn cho cả văn phòng ra ngoài qua nó và mở đúng một cổng để khách vào được máy web bên trong.
+? Card trong: `lan0`, `192.168.50.1/24`. Card ngoài: `wan0`, `203.0.113.2/24`.
+? Máy trạm: `192.168.50.10`, máy web: `192.168.50.80` cổng 80.
+? Máy trên Internet: `203.0.113.9`. Chạy lệnh ở đó bằng `sudo ip netns exec internet lệnh`, ở máy trạm bằng `sudo ip netns exec maytram lệnh`.
+# Bật chuyển tiếp gói
+Mặc định Linux bỏ gói không gửi cho mình. Ghi vào `/etc/sysctl.d` để còn hiệu lực sau khi khởi động.
+$ echo net.ipv4.ip_forward=1 | sudo tee /etc/sysctl.d/90-router.conf
+$ sudo sysctl --system
+# Cho mạng trong ra ngoài
+`MASQUERADE` thay địa chỉ nội bộ bằng địa chỉ của `wan0`. Quy tắc nằm ở bảng `nat`, chuỗi `POSTROUTING`.
+$ sudo iptables -t nat -A POSTROUTING -s 192.168.50.0/24 -o wan0 -j MASQUERADE
+# Chuyển cổng vào máy web
+`DNAT` đổi địa chỉ đích ở chuỗi `PREROUTING`: cổng 8080 bên ngoài thành cổng 80 của máy web.
+# Lọc gói đi qua
+Chuỗi `FORWARD` nên mặc định là DROP. Cho phép gói của kết nối đã có, gói từ trong ra, và gói tới máy web.
+$ sudo iptables -P FORWARD DROP
+$ sudo iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+# Lưu quy tắc
+Quy tắc iptables mất khi khởi động lại nếu không lưu. IPv6 có bộ quy tắc riêng, lệnh là `ip6tables`.
+$ sudo netfilter-persistent save
+$ sudo cat /etc/iptables/rules.v4
+> iptables -t nat -A PREROUTING -i wan0 -p tcp --dport 8080 -j DNAT --to-destination 192.168.50.80:80
+> Ở FORWARD, gói đã qua DNAT nên phải viết đích là 192.168.50.80 cổng 80, không phải 8080.
+! Chặn mặc định trước khi cho phép SSH sẽ khóa chính bạn. Ở FORWARD thì không sao, ở INPUT thì có.
+! Thử chuyển cổng từ trong mạng nội bộ sẽ không được. Hãy thử từ máy internet.
+=chuan-bi
+ip link add lan0 type bridge; ip addr add 192.168.50.1/24 dev lan0; ip link set lan0 up; for x in 'maytram 10' 'mayweb 80'; do set -- $x; ip netns add $1; ip -n $1 link set lo up; ip link add v-$1 type veth peer name eth0 netns $1; ip link set v-$1 master lan0 up; ip -n $1 addr add 192.168.50.$2/24 dev eth0; ip -n $1 link set eth0 up; ip -n $1 route add default via 192.168.50.1; done; ip netns add internet; ip -n internet link set lo up; ip link add wan0 type veth peer name eth0 netns internet; ip addr add 203.0.113.2/24 dev wan0; ip link set wan0 up; ip -n internet addr add 203.0.113.9/24 dev eth0; ip -n internet link set eth0 up
+sysctl -qw net.ipv4.ip_forward=0; iptables -F; iptables -t nat -F; iptables -P FORWARD ACCEPT; rm -f /etc/iptables/rules.v4; mkdir -p /srv/n1 /srv/n2; echo 'Trang ngoai Internet' > /srv/n1/index.html; echo 'May web trong van phong' > /srv/n2/index.html; systemd-run -q --collect --unit=w1 ip netns exec internet python3 -m http.server 80 -d /srv/n1; systemd-run -q --collect --unit=w2 ip netns exec mayweb python3 -m http.server 80 -d /srv/n2; systemd-run -q --collect --unit=w3 ip netns exec maytram ncat -lk 2222 -c 'echo ssh'; cho 'ip netns exec mayweb nc -z 127.0.0.1 80' 60; cho 'ip netns exec internet nc -z 127.0.0.1 80' 60
+=kiem Mạng trong ra ngoài được
+[[ $(sysctl -n net.ipv4.ip_forward) == 1 ]] || loi "Chưa bật chuyển tiếp gói."; ip netns exec maytram curl -s -m 8 http://203.0.113.9 | grep -q 'Trang ngoai' || loi "Máy trạm chưa mở được http://203.0.113.9."
+=kiem Cổng 8080 về máy web, các cổng khác bị chặn
+ip netns exec internet curl -s -m 8 http://203.0.113.2:8080 | grep -q 'May web trong' || loi "Từ Internet chưa mở được http://203.0.113.2:8080."; ip -n internet route add 192.168.50.0/24 via 203.0.113.2; ip netns exec internet nc -zw3 192.168.50.10 2222; k=$?; ip -n internet route del 192.168.50.0/24; [[ $k != 0 ]] || loi "Từ ngoài vẫn nối thẳng được vào máy trạm. Chuỗi FORWARD còn quá rộng."
+=kiem Quy tắc còn sau khởi động lại
+f=/etc/iptables/rules.v4; grep -q MASQUERADE $f 2>/dev/null && grep -q 'DNAT' $f || grep -Eq 'SNAT' $f 2>/dev/null || loi "Chưa lưu quy tắc vào $f."; grep -rhsE '^ *net.ipv4.ip_forward *= *1' /etc/sysctl.d /etc/sysctl.conf | grep -q . || loi "ip_forward chưa được ghi vào /etc/sysctl.d."
+=giai
+echo net.ipv4.ip_forward=1 | sudo tee /etc/sysctl.d/90-router.conf
+sudo sysctl -p /etc/sysctl.d/90-router.conf
+sudo iptables -t nat -A POSTROUTING -s 192.168.50.0/24 -o wan0 -j MASQUERADE
+sudo iptables -t nat -A PREROUTING -i wan0 -p tcp --dport 8080 -j DNAT --to-destination 192.168.50.80:80
+sudo iptables -P FORWARD DROP
+sudo iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -A FORWARD -i lan0 -o wan0 -j ACCEPT
+sudo iptables -A FORWARD -i wan0 -o lan0 -p tcp -d 192.168.50.80 --dport 80 -j ACCEPT
+sudo netfilter-persistent save
+sudo ip netns exec maytram curl http://203.0.113.9
+sudo ip netns exec internet curl http://203.0.113.2:8080
+=== 212.2
+~ Một đối tác cũ chỉ dùng được FTP để lấy bảng giá mỗi ngày. Bạn phải mở cho họ, nhưng chỉ đọc, không thấy thư mục khác, và không cho người ẩn danh vào.
+? Tài khoản `doitac`, mật khẩu `Lab-2122`, thư mục nhà `/srv/ftp-doitac` đã có file `bang-gia.csv`.
+? Cấu hình: `/etc/vsftpd.conf`.
+# FTP dùng hai kết nối
+Cổng 21 là kênh lệnh, dữ liệu đi kết nối riêng. Kiểu chủ động: máy chủ nối ngược về khách, thường bị tường lửa chặn. Kiểu bị động: khách mở cả hai, nên cần giới hạn dải cổng bằng `pasv_min_port` và `pasv_max_port`.
+# Tắt ẩn danh, bật tài khoản của máy
+$ sudo nano /etc/vsftpd.conf
+# Chỉ đọc và nhốt trong thư mục nhà
+`write_enable=NO` cấm mọi lệnh ghi. `chroot_local_user=YES` khiến người dùng thấy thư mục nhà là `/`. vsftpd từ chối chạy khi thư mục gốc đó ghi được bởi người dùng.
+$ sudo chown root: /srv/ftp-doitac
+$ sudo chmod 755 /srv/ftp-doitac
+# Chạy và thử
+$ sudo systemctl restart vsftpd
+$ curl -u doitac:Lab-2122 ftp://localhost/
+# Lựa chọn khác
+Pure-FTPd và ProFTPD làm việc tương tự. Nếu đối tác đổi được phần mềm, hãy dùng SFTP qua SSH vì FTP gửi mật khẩu không mã hóa.
+> Bốn dòng chính: anonymous_enable=NO, local_enable=YES, write_enable=NO, chroot_local_user=YES
+> Lỗi "500 OOPS: refusing to run with writable root" nghĩa là chưa đổi chủ thư mục.
+! Dấu cách quanh dấu `=` trong vsftpd.conf làm dịch vụ không khởi động được.
+! Tài khoản có shell không nằm trong `/etc/shells` sẽ bị PAM từ chối với lỗi 530.
+=chuan-bi
+systemctl stop vsftpd 2>/dev/null; id doitac >/dev/null 2>&1 || useradd -d /srv/ftp-doitac -s /bin/bash doitac; echo 'doitac:Lab-2122' | chpasswd; mkdir -p /srv/ftp-doitac; printf 'ma,gia\nSP01,120000\n' > /srv/ftp-doitac/bang-gia.csv; chown -R doitac: /srv/ftp-doitac; mkdir -p /srv/ftp /var/run/vsftpd/empty; printf 'listen=YES\nlisten_ipv6=NO\nanonymous_enable=YES\nlocal_enable=NO\nwrite_enable=YES\nxferlog_enable=YES\nsecure_chroot_dir=/var/run/vsftpd/empty\npam_service_name=vsftpd\n' > /etc/vsftpd.conf; systemctl start vsftpd
+=kiem Đối tác chỉ đọc được
+systemctl is-active -q vsftpd || loi "vsftpd chưa chạy."; o="$(curl -s -m 15 -u doitac:Lab-2122 ftp://127.0.0.1/bang-gia.csv)"; [[ $o == *SP01* ]] || loi "doitac chưa tải được bang-gia.csv. $(curl -sS -m 15 -u doitac:Lab-2122 ftp://127.0.0.1/ 2>&1 >/dev/null | tail -1)"; echo x > /tmp/kt.txt; ! curl -s -m 15 -u doitac:Lab-2122 -T /tmp/kt.txt ftp://127.0.0.1/kt.txt >/dev/null 2>&1 || loi "doitac vẫn ghi được file lên máy chủ."
+=kiem Không ra khỏi thư mục riêng
+curl -s -m 15 -u doitac:Lab-2122 ftp://127.0.0.1/ | grep -q bang-gia || loi "doitac chưa đăng nhập được."; ! curl -s -m 15 -u doitac:Lab-2122 ftp://127.0.0.1//etc/passwd | grep -q root: || loi "doitac vẫn tải được /etc/passwd."
+=kiem Tắt đăng nhập ẩn danh
+systemctl is-active -q vsftpd || loi "vsftpd chưa chạy."; ! curl -s -m 15 ftp://127.0.0.1/ >/dev/null 2>&1 || loi "Người ẩn danh vẫn vào được."
+=giai
+sudo sed -i 's/^anonymous_enable=.*/anonymous_enable=NO/; s/^local_enable=.*/local_enable=YES/; s/^write_enable=.*/write_enable=NO/' /etc/vsftpd.conf
+printf 'chroot_local_user=YES\npasv_min_port=40000\npasv_max_port=40050\n' | sudo tee -a /etc/vsftpd.conf
+sudo chown root: /srv/ftp-doitac
+sudo chmod 755 /srv/ftp-doitac
+sudo systemctl restart vsftpd
+sleep 2
+curl -s -u doitac:Lab-2122 ftp://localhost/
+curl -s -u doitac:Lab-2122 ftp://localhost/bang-gia.csv
+=== 212.3
+~ Máy chủ SSH đang mở cho root và nhận mật khẩu. Bạn siết lại theo tiêu chuẩn của công ty. Rủi ro lớn nhất là tự khóa mình ở ngoài, nên thứ tự các bước rất quan trọng.
+? Mật khẩu hiện tại của bạn (`hocvien`): `Lab-2123`.
+? Chỉ nhóm `ops` được đăng nhập. Nhóm đã có sẵn nhưng bạn chưa thuộc nhóm này.
+? Viết cấu hình vào `/etc/ssh/sshd_config.d/siet-chat.conf`.
+# Tạo khóa và thử trước
+Làm xong bước này và đăng nhập được bằng khóa thì mới tắt mật khẩu.
+$ ssh-keygen -t ed25519
+$ ssh-copy-id hocvien@localhost
+$ ssh -o PasswordAuthentication=no hocvien@localhost id
+# Vào nhóm được phép
+$ sudo usermod -aG ops hocvien
+# Viết cấu hình
+`PermitRootLogin`, `PasswordAuthentication`, `KbdInteractiveAuthentication` và `AllowGroups` là bốn dòng cần có. Dòng đọc được trước sẽ thắng, và thư mục `sshd_config.d` được đọc trước phần còn lại.
+$ sudo nano /etc/ssh/sshd_config.d/siet-chat.conf
+# Kiểm tra rồi nạp lại
+`sshd -t` tìm lỗi cú pháp, `sshd -T` in cấu hình thực tế đang có hiệu lực. `reload` không ngắt phiên đang mở, nhờ vậy bạn vẫn còn đường sửa sai.
+$ sudo sshd -t
+$ sudo systemctl reload ssh
+# Chuyển tiếp cổng
+SSH mở được đường hầm tới dịch vụ chỉ nghe nội bộ, ví dụ cơ sở dữ liệu. Lệnh dưới đưa cổng 5432 của máy chủ về cổng 15432 trên máy bạn.
+$ ssh -L 15432:localhost:5432 hocvien@may-chu
+> Kiểm tra từng giá trị: sudo sshd -T | grep -i passwordauth
+> Bấm Enter ba lần khi ssh-keygen hỏi để dùng mặc định trong lab.
+! Đừng đóng phiên hiện tại trước khi thử đăng nhập ở một cửa sổ khác.
+! Chỉ tắt `PasswordAuthentication` mà quên `KbdInteractiveAuthentication` thì vẫn có thể gõ mật khẩu qua PAM.
+=chuan-bi
+echo 'hocvien:Lab-2123' | chpasswd; echo 'root:Lab-Root' | chpasswd; groupadd -f ops; gpasswd -d hocvien ops >/dev/null 2>&1; id khac >/dev/null 2>&1 || useradd -m -s /bin/bash khac; rm -rf $U/.ssh /etc/ssh/sshd_config.d/*; sed -i 's/^#*\s*\(PermitRootLogin\|PasswordAuthentication\|KbdInteractiveAuthentication\) .*/\1 yes/' /etc/ssh/sshd_config; sed -i 's/^AllowGroups.*//' /etc/ssh/sshd_config; mkdir -p /run/sshd; systemctl restart ssh; cho 'nc -z 127.0.0.1 22'
+=kiem root không đăng nhập được, mật khẩu đã tắt
+T="$(sshd -T 2>&1)" || loi "Cấu hình sshd có lỗi: $(tail -1 <<< "$T")"; grep -qx 'permitrootlogin no' <<< "$T" || loi "$(grep permitrootlogin <<< "$T"), cần là no."; for k in passwordauthentication kbdinteractiveauthentication; do grep -qx "$k no" <<< "$T" || loi "$k vẫn đang bật."; done; o="$(ssh -o PreferredAuthentications=none -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null khac@localhost 2>&1)"; [[ $o == *'(publickey)'* ]] || loi "Cấu hình đã viết nhưng dịch vụ đang chạy vẫn nhận mật khẩu. Nạp lại ssh."
+=kiem Chỉ nhóm ops được vào
+sshd -T | grep -qx 'allowgroups ops' || loi "AllowGroups chưa phải là ops."; id -nG hocvien | grep -qw ops || loi "hocvien chưa thuộc nhóm ops, bạn sẽ tự khóa mình."
+=kiem Bạn vẫn đăng nhập được bằng khóa
+o="$(vo hocvien 'ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=20 hocvien@localhost echo vao-duoc')"; [[ $o == *vao-duoc* ]] || loi "hocvien không vào được bằng khóa SSH."
+=giai
+ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+sshpass -p Lab-2123 ssh-copy-id -o StrictHostKeyChecking=no hocvien@localhost
+ssh -o PasswordAuthentication=no hocvien@localhost id
+sudo usermod -aG ops hocvien
+sudo tee /etc/ssh/sshd_config.d/siet-chat.conf > /dev/null <<'X'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowGroups ops
+X
+sudo sshd -t
+sudo systemctl reload ssh
+sleep 1
+ssh -o BatchMode=yes hocvien@localhost echo van vao duoc
+=== 212.4
+~ Log SSH đầy dòng đăng nhập sai từ một địa chỉ lạ. Cùng lúc, hệ thống giám sát báo máy có một cổng mở không ai khai báo. Bạn chặn kẻ dò mật khẩu và tìm ra chương trình mở cổng đó.
+? may01 là `10.99.0.1`, kẻ dò mật khẩu ở `10.99.0.66`. Lệnh `tan-cong` giả lập 4 lần đăng nhập sai từ máy đó.
+? Dịch vụ được phép trên máy này: chỉ có SSH cổng 22.
+? Ghi số cổng lạ vào `~/cong-la.txt`.
+# Đọc dấu vết
+Log xác thực nằm ở `/var/log/auth.log`, trên Red Hat là `/var/log/secure`.
+$ tan-cong
+$ sudo grep 'Failed password' /var/log/auth.log | tail
+# Bật fail2ban cho SSH
+Đừng sửa `jail.conf` vì bản cập nhật sẽ ghi đè. Viết `/etc/fail2ban/jail.local` với `enabled`, `maxretry`, `findtime` và `bantime` cho phần `[sshd]`.
+$ sudo nano /etc/fail2ban/jail.local
+$ sudo systemctl enable --now fail2ban
+$ sudo fail2ban-client status sshd
+# Quét cổng của chính mình
+So sánh cổng nhìn từ bên ngoài với danh sách được phép.
+$ sudo nmap -p- 10.99.0.1
+$ sudo ss -tlnp
+# Lần ra chương trình
+Từ số tiến trình tìm ra dịch vụ bằng `systemctl status SO-TIEN-TRINH`. Dừng và tắt hẳn để nó không quay lại.
+# Theo dõi lỗ hổng
+Đăng ký nhận tin `debian-security-announce` hoặc theo dõi cơ sở dữ liệu CVE. OpenVAS quét lỗ hổng, Snort phát hiện xâm nhập, AIDE phát hiện file bị sửa.
+> Nội dung jail.local: [sshd], enabled = true, maxretry = 3, findtime = 10m, bantime = 1h, logpath = /var/log/auth.log, backend = auto
+> Chạy tan-cong thêm lần nữa sau khi bật fail2ban, rồi xem danh sách bị chặn.
+! Nhớ thêm IP của bạn vào `ignoreip`, nếu không gõ sai vài lần là tự khóa mình.
+! Chỉ dừng tiến trình mà không tắt dịch vụ thì systemd khởi động lại nó ngay.
+=chuan-bi
+systemctl stop fail2ban 2>/dev/null; rm -f /etc/fail2ban/jail.local /var/lib/fail2ban/fail2ban.sqlite3; ip netns add kela; ip -n kela link set lo up; ip link add v-kela type veth peer name eth0 netns kela; ip addr add 10.99.0.1/24 dev v-kela; ip link set v-kela up; ip -n kela addr add 10.99.0.66/24 dev eth0; ip -n kela link set eth0 up; iptables -F; rm -f /etc/ssh/sshd_config.d/*; mkdir -p /run/sshd; systemctl start rsyslog; systemctl restart ssh; touch /var/log/auth.log
+cat > /usr/local/bin/tan-cong <<'X'
+#!/bin/bash
+for i in 1 2 3 4; do sudo ip netns exec kela timeout 15 sshpass -p "sai$i" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PreferredAuthentications=password -o PubkeyAuthentication=no -o ConnectTimeout=6 root@10.99.0.1 true 2>/dev/null; echo "Lần $i: $([[ $? == 5 ]] && echo 'sai mật khẩu' || echo 'không kết nối được')"; done
+X
+printf '#!/bin/bash\nexec ncat -lk 31337 -c "echo ok"\n' > /usr/local/sbin/dbus-helper; chmod 755 /usr/local/bin/tan-cong /usr/local/sbin/dbus-helper; printf '[Unit]\nDescription=D-Bus helper\n[Service]\nExecStart=/usr/local/sbin/dbus-helper\nRestart=always\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/dbus-helper.service; systemctl enable -q --now dbus-helper; cho 'nc -z 127.0.0.1 22'
+=kiem Tìm ra cổng lạ và tắt hẳn dịch vụ
+[[ $(tr -dc 0-9 < $U/cong-la.txt 2>/dev/null) == 31337 ]] || loi "~/cong-la.txt chưa ghi đúng số cổng lạ."; ! ss -tln | grep -q ':31337 ' || loi "Cổng lạ vẫn đang mở."; ! systemctl is-enabled -q dbus-helper 2>/dev/null || loi "Dịch vụ mở cổng lạ vẫn tự chạy khi khởi động."
+=kiem fail2ban đang canh SSH
+fail2ban-client status sshd >/dev/null 2>&1 || loi "fail2ban chưa chạy hoặc chưa bật phần sshd."
+=kiem IP dò mật khẩu bị đưa vào danh sách chặn
+b() { fail2ban-client get sshd banip 2>/dev/null | grep -q 10.99.0.66; }; b || { tan-cong >/dev/null 2>&1; cho b 30; } || loi "10.99.0.66 chưa nằm trong danh sách bị chặn."; ! ip netns exec kela nc -zw4 10.99.0.1 22 || loi "10.99.0.66 có trong danh sách nhưng vẫn kết nối được cổng 22."
+=giai
+sudo tee /etc/fail2ban/jail.local > /dev/null <<'X'
+[sshd]
+enabled = true
+backend = auto
+logpath = /var/log/auth.log
+maxretry = 3
+findtime = 10m
+bantime = 1h
+X
+sudo systemctl enable --now fail2ban
+sudo ss -tlnp
+echo 31337 > ~/cong-la.txt
+pid=$(sudo ss -tlnp | grep ':31337' | sed 's/.*pid=\([0-9]*\).*/\1/' | head -n 1)
+systemctl status "$pid" --no-pager | head -n 3
+sudo systemctl disable --now dbus-helper
+sleep 8
+tan-cong
+sleep 3
+sudo fail2ban-client status sshd
+=== 212.5
+~ Lan làm việc ở nhà và cần vào trang nội bộ. Mở trang đó ra Internet là quá rủi ro, nên bạn dựng đường hầm OpenVPN. Minh vừa nghỉ việc, chứng chỉ của Minh phải bị vô hiệu ngay.
+? Máy chủ VPN là may01, địa chỉ ngoài `203.0.113.2`. Trang nội bộ: `http://10.66.0.80`.
+? Máy ở nhà của Lan: `sudo ip netns exec nha lệnh`. Dải địa chỉ đường hầm: `10.8.0.0/24`.
+? Thư mục chứng chỉ: `~/ca`. Mẫu cấu hình có sẵn: `~/mau/may-chu.conf` và `~/mau/khach.conf`.
+# Tạo nơi cấp chứng chỉ
+`easyrsa` bọc các lệnh openssl thường dùng. CA ký chứng chỉ cho máy chủ và từng người.
+$ cd ~/ca
+$ ./easyrsa init-pki
+$ ./easyrsa build-ca nopass
+# Cấp chứng chỉ
+Mỗi người một chứng chỉ riêng thì mới thu hồi riêng được. Gõ `yes` khi được hỏi.
+$ ./easyrsa build-server-full maychu nopass
+$ ./easyrsa build-client-full lan nopass
+$ ./easyrsa build-client-full minh nopass
+# Thu hồi chứng chỉ của Minh
+CRL là danh sách chứng chỉ bị thu hồi. Máy chủ chỉ kiểm tra khi có dòng `crl-verify`.
+$ ./easyrsa revoke minh
+$ ./easyrsa gen-crl
+# Chạy máy chủ
+Chép CA, chứng chỉ, khóa và CRL vào `/etc/openvpn/server`, cùng mẫu cấu hình đã bổ sung `crl-verify` và `push "route ..."` tới mạng nội bộ `10.66.0.0/24`.
+$ sudo cp ~/mau/may-chu.conf /etc/openvpn/server/noibo.conf
+$ sudo systemctl enable --now openvpn-server@noibo
+# Nối từ nhà
+Đặt file của Lan vào `/etc/openvpn/client`, tên `lan.conf`, rồi chạy OpenVPN ở nền trên máy của Lan.
+$ sudo ip netns exec nha openvpn --config /etc/openvpn/client/lan.conf --daemon
+$ sudo ip netns exec nha curl http://10.66.0.80
+> Hai dòng cần thêm vào máy chủ: crl-verify /etc/openvpn/server/crl.pem và push "route 10.66.0.0 255.255.255.0"
+> Xem lỗi máy chủ: sudo journalctl -u openvpn-server@noibo -e
+! CRL có hạn. Hết hạn thì máy chủ từ chối tất cả mọi người, nên phải tạo lại định kỳ.
+! Khóa riêng của CA nên để trên máy không nối mạng. Ai có nó sẽ tự cấp được quyền vào công ty.
+=chuan-bi
+modprobe tun; mkdir -p /dev/net; [[ -c /dev/net/tun ]] || mknod /dev/net/tun c 10 200; for x in 'nha wan0 203.0.113.2 203.0.113.77' 'noibo lan0 10.66.0.1 10.66.0.80'; do set -- $x; ip netns add $1; ip -n $1 link set lo up; ip link add $2 type veth peer name eth0 netns $1; ip addr add $3/24 dev $2; ip link set $2 up; ip -n $1 addr add $4/24 dev eth0; ip -n $1 link set eth0 up; done; ip -n noibo route add default via 10.66.0.1; sysctl -qw net.ipv4.ip_forward=1; iptables -F; iptables -P FORWARD ACCEPT; mkdir -p /srv/nb; echo 'Trang noi bo cong ty' > /srv/nb/index.html; systemd-run -q --collect --unit=web-nb ip netns exec noibo python3 -m http.server 80 -d /srv/nb
+rm -rf $U/ca $U/mau /etc/openvpn/server/* /etc/openvpn/client/*; mkdir -p $U/mau; cp -rL /usr/share/easy-rsa $U/ca; printf 'set_var EASYRSA_ALGO ec\nset_var EASYRSA_CURVE prime256v1\n' > $U/ca/vars
+printf 'port 1194\nproto udp\ndev tun\ntopology subnet\nserver 10.8.0.0 255.255.255.0\nca /etc/openvpn/server/ca.crt\ncert /etc/openvpn/server/maychu.crt\nkey /etc/openvpn/server/maychu.key\ndh none\nkeepalive 10 60\npersist-key\npersist-tun\nverb 3\n' > $U/mau/may-chu.conf; printf 'client\ndev tun\nproto udp\nremote 203.0.113.2 1194\nnobind\nremote-cert-tls server\nca /etc/openvpn/client/ca.crt\ncert /etc/openvpn/client/lan.crt\nkey /etc/openvpn/client/lan.key\nverb 3\n' > $U/mau/khach.conf; chown -R hocvien: $U/ca $U/mau
+=kiem Đường hầm đã lên
+systemctl is-active -q openvpn-server@noibo || loi "openvpn-server@noibo chưa chạy."; cho "ip -n nha -4 addr | grep -q 'inet 10\.8\.0\.'" 40 || loi "Máy ở nhà của Lan chưa có địa chỉ 10.8.0.x."
+=kiem Lan vào được web nội bộ
+ip -n nha route | grep -q '10.66.0.0/24.*10.8.0' || loi "Máy của Lan chưa có tuyến tới 10.66.0.0/24 qua đường hầm."; ip netns exec nha curl -s -m 10 http://10.66.0.80 | grep -q 'Trang noi bo' || loi "Lan chưa mở được http://10.66.0.80."
+=kiem Chứng chỉ của Minh đã bị thu hồi
+p=$U/ca/pki; c=$(ls $p/issued/minh.crt $p/revoked/certs_by_serial/*.crt 2>/dev/null | while read -r f; do openssl x509 -in $f -noout -subject | grep -q 'CN *= *minh' && echo $f; done | head -1); [[ -n $c ]] || loi "Chưa cấp chứng chỉ cho minh."; f=$(sed -n 's/^ *crl-verify  *//p' /etc/openvpn/server/noibo.conf); [[ -n $f ]] || loi "noibo.conf chưa có crl-verify."; [[ $f == /* ]] || f=/etc/openvpn/server/$f; openssl crl -in "$f" -noout -text 2>/dev/null | grep -qi "$(openssl x509 -in $c -noout -serial | cut -d= -f2)" || loi "CRL của máy chủ chưa có chứng chỉ của minh."
+=giai
+cd ~/ca
+export EASYRSA_BATCH=1
+./easyrsa init-pki
+./easyrsa build-ca nopass 2>&1 | tail -n 9
+./easyrsa build-server-full maychu nopass 2>&1 | tail -n 12
+./easyrsa build-client-full lan nopass 2>&1 | tail -n 2
+./easyrsa build-client-full minh nopass 2>&1 | tail -n 2
+./easyrsa revoke minh 2>&1 | tail -n 2
+./easyrsa gen-crl 2>&1 | tail -n 2
+sudo cp pki/ca.crt pki/issued/maychu.crt pki/private/maychu.key pki/crl.pem /etc/openvpn/server/
+sudo chmod 644 /etc/openvpn/server/crl.pem
+(cat ~/mau/may-chu.conf; echo 'crl-verify /etc/openvpn/server/crl.pem'; echo 'push "route 10.66.0.0 255.255.255.0"') | sudo tee /etc/openvpn/server/noibo.conf > /dev/null
+sudo cp pki/ca.crt pki/issued/lan.crt pki/private/lan.key /etc/openvpn/client/
+sudo cp ~/mau/khach.conf /etc/openvpn/client/lan.conf
+sudo systemctl enable --now openvpn-server@noibo
+sleep 4
+sudo ip netns exec nha openvpn --config /etc/openvpn/client/lan.conf --daemon
+sleep 8
+sudo ip netns exec nha curl http://10.66.0.80
+cd ~

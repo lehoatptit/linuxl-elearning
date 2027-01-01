@@ -1,0 +1,522 @@
+=== 200.1
+~ Cứ đến giờ cao điểm là máy chủ chậm. Người thì đòi mua thêm RAM, người thì nói tại ổ đĩa. Bạn cần số liệu để chỉ ra đúng điểm nghẽn và đúng tiến trình gây ra.
+? Máy đang chậm ngay lúc này. Có một vài tiến trình chạy thử tải.
+? Ghi kết quả vào `~/bao-cao.txt`: dòng `nghen: cpu` hoặc `nghen: ram` hoặc `nghen: dia`, và dòng `tien-trinh: tên`.
+# Nhìn tổng thể bằng vmstat
+Dòng đầu là trung bình từ lúc khởi động, hãy đọc từ dòng thứ hai. `r` là số tiến trình chờ CPU, `si` và `so` là trao đổi với swap, `wa` là thời gian chờ ổ đĩa, `us` và `sy` là CPU đang dùng.
+$ vmstat 1 5
+# Từng tài nguyên
+`uptime` cho tải trung bình 1, 5 và 15 phút. `free -m` xem bộ nhớ, cột `available` mới là phần còn dùng được. `iostat -x` xem ổ đĩa, `%util` gần 100 là ổ bận liên tục.
+$ uptime
+$ free -m
+$ iostat -x 1 3
+# Tìm tiến trình
+`pidstat` cho số liệu theo từng tiến trình: `-u` là CPU, `-d` là ổ đĩa, `-r` là bộ nhớ. `lsof -p` cho biết nó đang mở file nào.
+$ pidstat -u 1 3
+$ sudo pidstat -d 1 3
+# Lưu số liệu trước và sau
+Lưu 3 dòng vmstat vào `~/truoc.txt`, dừng tiến trình gây nghẽn, rồi lưu tiếp vào `~/sau.txt` để so sánh.
+$ vmstat 1 3 > ~/truoc.txt
+> Nếu cột wa thấp mà us gần 100 thì điểm nghẽn là CPU.
+> Tên cần ghi là tên script, ví dụ tinh-toan, không phải bash hay python3.
+! Tải trung bình cao không chắc do CPU. Trên Linux, tiến trình chờ ổ đĩa cũng được tính vào tải.
+! Bộ nhớ `free` thấp là bình thường, vì Linux dùng phần trống làm bộ đệm.
+=chuan-bi
+mkdir -p /opt/tai; printf '#!/bin/bash\nwhile :; do :; done\n' > /opt/tai/tinh-diem; printf '#!/bin/bash\nwhile sleep 3; do head -c 20000 /dev/zero > /tmp/.ghi; done\n' > /opt/tai/ghi-log; printf '#!/bin/bash\nx=$(head -c 3000000 /dev/zero | tr "\\0" a); while sleep 5; do :; done\n' > /opt/tai/dem-truy-cap; chmod 755 /opt/tai/*; for s in ghi-log dem-truy-cap tinh-diem; do systemd-run -q --collect --unit=$s -p User=daemon /opt/tai/$s; done
+=kiem Xác định đúng điểm nghẽn
+grep -Eqi '^ *nghen *: *cpu *$' $U/bao-cao.txt 2>/dev/null || loi "Dòng nghen trong ~/bao-cao.txt chưa có hoặc chưa đúng."
+=kiem Chỉ ra tiến trình gây nghẽn
+grep -Eqi '^ *tien-trinh *: *(/opt/tai/)?tinh-diem *$' $U/bao-cao.txt 2>/dev/null || loi "Dòng tien-trinh chưa có hoặc chưa đúng."
+=kiem Đã dừng nó, có số liệu trước và sau
+for f in truoc sau; do [[ $(grep -cE '^ *[0-9]' $U/$f.txt 2>/dev/null) -ge 3 ]] || loi "~/$f.txt chưa có đủ 3 dòng số liệu của vmstat."; done; ! pgrep -f /opt/tai/tinh-diem >/dev/null || loi "tinh-diem vẫn đang chạy."; pgrep -f /opt/tai/ghi-log >/dev/null || loi "Bạn đã dừng nhầm ghi-log."
+=giai
+vmstat 1 3 | tee ~/truoc.txt
+free -m
+ps aux --sort=-%cpu | head -n 4
+printf 'nghen: cpu\ntien-trinh: tinh-diem\n' > ~/bao-cao.txt
+sudo pkill -f /opt/tai/tinh-diem
+sleep 2
+vmstat 1 3 | tee ~/sau.txt
+=== 200.2
+~ Ổ lưu trữ ảnh sản phẩm đầy dần. Giám đốc muốn biết bao giờ phải mua ổ mới để xếp ngân sách. Bạn cần thu thập số liệu tự động và tính ra ngày dự kiến đầy ổ.
+? Số liệu 30 ngày qua nằm ở `~/dung-luong.csv`, mỗi dòng: `ngày,số GB đã dùng`.
+? Ổ có dung lượng 500 GB. Ghi ngày đầy ổ dạng `năm-tháng-ngày` vào `~/ngay-day.txt`.
+# Thu thập liên tục
+`collectd` đọc số liệu theo chu kỳ và lưu thành file RRD. `Interval` trong cấu hình là số giây giữa hai lần đọc. Hãy đặt 60 và bật plugin `df`.
+$ sudo nano /etc/collectd/collectd.conf
+$ sudo collectd -t && echo cu-phap-tot
+$ sudo systemctl restart collectd
+# sar ghi lại lịch sử
+Gói sysstat ghi số liệu vào `/var/log/sysstat` mỗi 10 phút, `sar` đọc lại. Các hệ thống lớn dùng Prometheus, Nagios, Icinga hoặc MRTG.
+$ sar -u 1 3
+# Ước tính tốc độ tăng
+Lấy số cuối trừ số đầu, chia cho số ngày ở giữa, được mức tăng trung bình mỗi ngày. Phần còn trống chia cho mức tăng này là số ngày còn lại.
+$ head -n 1 ~/dung-luong.csv; tail -n 1 ~/dung-luong.csv
+$ echo 'scale=2; (70 - 40) / 15' | bc
+# Cộng ngày
+`date -d` tính được ngày tương đối từ một mốc bất kỳ.
+$ date -d '2026-01-10 + 45 days' +%F
+> 30 dòng nghĩa là có 29 khoảng ngày ở giữa.
+> Nếu kết quả lẻ, lấy phần nguyên. Sai lệch 1 ngày vẫn được tính là đúng.
+! Lấy số liệu quá ngắn, ví dụ vài ngày, dễ bị lệch do một đợt chép dữ liệu lớn.
+! Hãy lên kế hoạch ở mức 80% chứ không chờ tới 100%, vì mua và lắp ổ cần thời gian.
+=chuan-bi
+for i in $(seq 0 29); do echo "$(date -d "2026-12-01 + $i days" +%F),$((210 + i * 4))"; done > $U/dung-luong.csv; chown hocvien: $U/dung-luong.csv; cp /etc/collectd/collectd.conf /root/ 2>/dev/null; sed -i 's/^ *Interval .*/#&/; s/^ *LoadPlugin df$/#LoadPlugin df/' /etc/collectd/collectd.conf; systemctl stop collectd 2>/dev/null; rm -rf /var/lib/collectd/rrd; true
+=kiem Số liệu được thu mỗi phút
+systemctl is-active -q collectd || loi "Dịch vụ collectd chưa chạy."; grep -Eq '^ *Interval +60 *$' /etc/collectd/collectd.conf || loi "Chưa đặt Interval 60 trong collectd.conf."
+=kiem Có theo dõi dung lượng ổ
+grep -Eq '^ *LoadPlugin +"?df"? *$|^ *<LoadPlugin +"?df' /etc/collectd/collectd.conf || loi "Plugin df chưa được bật."
+=kiem Ước tính đúng ngày đầy ổ
+n=$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' $U/ngay-day.txt 2>/dev/null | head -1); [[ -n $n ]] || loi "~/ngay-day.txt chưa có ngày."; l=$(( ($(date -ud $n +%s) - $(date -ud '2026-12-30 + 43 days' +%s)) / 86400 )); (( l >= -2 && l <= 2 )) || loi "Ngày $n chưa đúng. Tính lại mức tăng mỗi ngày."
+=giai
+sudo sed -i 's/^#LoadPlugin df$/LoadPlugin df/' /etc/collectd/collectd.conf
+grep -q '^LoadPlugin df' /etc/collectd/collectd.conf || echo 'LoadPlugin df' | sudo tee -a /etc/collectd/collectd.conf
+sudo sed -i '1i Interval 60' /etc/collectd/collectd.conf
+sudo systemctl restart collectd
+dau=$(head -n 1 ~/dung-luong.csv | cut -d, -f2)
+cuoi=$(tail -n 1 ~/dung-luong.csv | cut -d, -f2)
+moc=$(tail -n 1 ~/dung-luong.csv | cut -d, -f1)
+tang=$(( (cuoi - dau) / 29 ))
+con=$(( (500 - cuoi) / tang ))
+echo "Mỗi ngày tăng $tang GB, còn khoảng $con ngày"
+date -d "$moc + $con days" +%F | tee ~/ngay-day.txt
+=== 201.1
+~ Nhà cung cấp phần cứng hỏi chính xác máy đang chạy kernel nào và có hỗ trợ một số tính năng không. Bạn cần trả lời bằng số liệu lấy từ máy, không đoán.
+? Ghi vào `~/kernel.txt` bốn dòng dạng `khóa: giá trị` với các khóa: `phien-ban`, `anh`, `module`, `btrfs`.
+# Phiên bản
+`uname -r` in tên phiên bản. Ba số đầu là phiên bản gốc, phần sau do bản phân phối thêm vào. Các phiên bản có chữ longterm được vá lỗi nhiều năm.
+$ uname -r
+$ cat /proc/version
+# Ảnh kernel
+Ảnh kernel nằm trong `/boot`. `vmlinuz` là ảnh nén, `zImage` và `bzImage` là hai cách đóng gói, `bzImage` cho kernel lớn. Với khóa `anh`, ghi đường dẫn đầy đủ tới ảnh đang chạy.
+$ ls -l /boot
+$ file /boot/vmlinuz-*
+# Module
+Module là phần mã nạp thêm khi cần, nằm trong `/lib/modules/PHIÊN-BẢN`. File `.ko` có thể được nén bằng xz. Với khóa `module`, ghi đường dẫn thư mục này.
+$ ls /lib/modules
+$ sudo modinfo ext4 | head -n 4
+# Tính năng được bật lúc biên dịch
+File `/boot/config-PHIÊN-BẢN` ghi mọi lựa chọn. `=y` là nằm sẵn trong kernel, `=m` là module, "is not set" là không có. Với khóa `btrfs`, ghi `y`, `m` hoặc `n`.
+$ grep CONFIG_EXT4_FS= /boot/config-$(uname -r)
+> Dùng $(uname -r) thay vì gõ tay số phiên bản.
+> Khóa btrfs lấy từ CONFIG_BTRFS_FS.
+! Máy có thể cài nhiều kernel. Ảnh mới nhất trong `/boot` không chắc là ảnh đang chạy.
+! Mã nguồn kernel không cài sẵn. `/usr/src/linux` thường chỉ có khi bạn tự cài gói nguồn.
+=chuan-bi
+true
+=kiem Ghi đúng phiên bản
+[[ $(sed -n 's/^ *phien-ban *: *//p' $U/kernel.txt 2>/dev/null | tr -d ' ') == "$(uname -r)" ]] || loi "Dòng phien-ban chưa có hoặc chưa khớp với kernel đang chạy."
+=kiem Chỉ đúng vị trí ảnh và module
+a=$(sed -n 's/^ *anh *: *//p' $U/kernel.txt 2>/dev/null | tr -d ' '); [[ $a == /boot/vmlinuz-$(uname -r) ]] || loi "Dòng anh chưa đúng."; m=$(sed -n 's/^ *module *: *//p' $U/kernel.txt | tr -d ' '); [[ -n $m && $(readlink -f "$m") == $(readlink -f /lib/modules/$(uname -r)) ]] || loi "Dòng module chưa đúng."
+=kiem Trả lời đúng về Btrfs
+[[ $(sed -n 's/^ *btrfs *: *//p' $U/kernel.txt 2>/dev/null | tr -d ' ') == m ]] || loi "Dòng btrfs chưa đúng. Xem CONFIG_BTRFS_FS trong file config."
+=giai
+v=$(uname -r)
+grep CONFIG_BTRFS_FS= /boot/config-$v
+cat > ~/kernel.txt <<X
+phien-ban: $v
+anh: /boot/vmlinuz-$v
+module: /lib/modules/$v
+btrfs: m
+X
+cat ~/kernel.txt
+=== 201.2
+~ Bạn cần một kernel có bật thêm tính năng mà bản của Debian không có. Trước khi làm thật trên máy chủ, hãy nắm chắc thứ tự các bước và biết cách lùi lại khi kernel mới không khởi động.
+? Biên dịch kernel cần khoảng 30 GB ổ đĩa và từ 30 phút trở lên, nên không chạy được trong máy lab trên trình duyệt. Phần chấm là câu hỏi.
+? Muốn làm thật, hãy dùng một máy ảo Debian 12 có ít nhất 4 CPU và 4 GB RAM.
+# Chuẩn bị
+Cài công cụ biên dịch và tải mã nguồn. Giải nén vào thư mục của bạn, không biên dịch bằng root.
+$ sudo apt install build-essential libncurses-dev bison flex libssl-dev libelf-dev bc
+$ tar -xf linux-6.1.tar.xz && cd linux-6.1
+# Cấu hình
+Bắt đầu từ cấu hình của kernel đang chạy để không thiếu driver. `oldconfig` chỉ hỏi những mục mới, `menuconfig` mở menu. Kết quả lưu trong file `.config`. Đặt hậu tố riêng ở `CONFIG_LOCALVERSION`.
+$ cp /boot/config-$(uname -r) .config
+$ make olddefconfig
+$ ./scripts/config --set-str LOCALVERSION -congty
+# Biên dịch và cài
+`-j` là số việc song song. `modules_install` chép module vào `/lib/modules`, `install` chép ảnh vào `/boot` rồi tạo initramfs và cập nhật GRUB.
+$ make -j$(nproc)
+$ sudo make modules_install
+$ sudo make install
+# Khởi động và giữ đường lùi
+Giữ kernel cũ. Nếu kernel mới lỗi, chọn "Advanced options" trong menu GRUB để vào bản cũ. `mrproper` xóa sạch cả `.config`, còn `clean` giữ lại.
+# Module ngoài cây và DKMS
+Module của bên thứ ba phải biên dịch lại cho từng kernel. DKMS làm việc đó tự động mỗi khi cài kernel mới.
+$ sudo dkms status
+> Hãy nghĩ xem bước nào cần quyền root và bước nào không.
+! Quên `modules_install` thì kernel khởi động được nhưng thiếu driver, có khi không thấy ổ gốc.
+! Xóa kernel cũ trước khi thử kernel mới là tự cắt đường lùi.
+=hoi Thứ tự nào đúng khi biên dịch và cài kernel?
+[ ] make install, make, make modules_install
+[x] make, make modules_install, make install
+[ ] make modules_install, make, make install
+> Phải biên dịch xong mới có module để cài. `make install` chạy cuối vì nó tạo initramfs, cần tới module đã cài.
+=hoi Bạn muốn kernel mới có tên dạng 6.1.0-congty. Sửa mục nào?
+[x] CONFIG_LOCALVERSION
+[ ] CONFIG_MODULES
+[ ] /etc/hostname
+> Giá trị này được nối vào sau số phiên bản và hiện trong `uname -r`.
+=hoi Kernel mới không khởi động được. Bước đầu tiên nên làm là gì?
+[ ] Cài lại hệ điều hành
+[ ] Chạy make mrproper
+[x] Chọn kernel cũ trong Advanced options của menu GRUB
+> Nhờ giữ lại kernel cũ, bạn vào được máy để xem log và sửa cấu hình.
+=hoi Lệnh nào xóa cả file .config?
+[ ] make clean
+[x] make mrproper
+[ ] make modules
+> `clean` chỉ xóa file biên dịch. `mrproper` đưa cây mã nguồn về ban đầu, mất luôn cấu hình.
+=hoi Driver của card RAID không có sẵn trong kernel. Làm sao để nó tự biên dịch lại khi cập nhật kernel?
+[x] Đăng ký mã nguồn driver với DKMS
+[ ] Chép file .ko cũ sang thư mục module mới
+[ ] Thêm tên driver vào /etc/modules
+> File `.ko` chỉ chạy với đúng kernel mà nó được biên dịch cho.
+=giai
+=== 201.3
+~ Máy chủ này sắp làm bộ định tuyến cho văn phòng nên phải bật chuyển tiếp IP. Phòng an ninh yêu cầu chặn module đọc ổ USB. Ngoài ra, ổ sao lưu cần một tên cố định để script không phải đoán.
+? Ổ sao lưu đã cắm sẵn, số serial là `saoluu`. Tên cần có là `/dev/o-sao-luu`.
+? Module cần chặn là `usb_storage`.
+# Tham số kernel
+`sysctl` đọc và đổi tham số khi máy đang chạy, tương ứng với các file trong `/proc/sys`. Dùng `-w` để đổi tạm, ghi vào `/etc/sysctl.d/*.conf` để giữ lâu dài, rồi `--system` để nạp lại.
+$ sudo sysctl net.ipv4.ip_forward
+$ sudo sysctl --system
+# Chặn module
+`blacklist` chỉ ngăn nạp tự động. Muốn chặn cả khi gọi bằng tay thì thay lệnh nạp bằng `/bin/false`. `modprobe -n -v` cho xem điều sẽ xảy ra mà không làm thật.
+$ echo 'install TEN /bin/false' | sudo tee /etc/modprobe.d/chan-ten.conf
+$ sudo modprobe -n -v ten-module
+# Xem thuộc tính thiết bị
+udev tạo file trong `/dev` khi có thiết bị. `udevadm info` in các thuộc tính dùng được trong quy tắc. `udevadm monitor` theo dõi sự kiện.
+$ lsblk -o NAME,SIZE,SERIAL
+$ udevadm info --query=property --name=/dev/sdX
+# Viết quy tắc udev
+`==` là so sánh, `=` và `+=` là gán. `SYMLINK` tạo liên kết trong `/dev`. Nạp lại quy tắc rồi kích hoạt để áp dụng ngay.
+$ sudo nano /etc/udev/rules.d/90-o-sao-luu.rules
+$ sudo udevadm control --reload
+$ sudo udevadm trigger
+> Quy tắc: SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_SCSI_SERIAL}=="saoluu", SYMLINK+="o-sao-luu"
+> Tìm dòng có chữ saoluu trong kết quả của udevadm info để biết tên thuộc tính.
+! Viết `=` thay cho `==` trong điều kiện thì quy tắc áp dụng cho mọi thiết bị.
+! `echo 1 > /proc/sys/...` chỉ có tác dụng tới lần khởi động sau.
+=chuan-bi
+/opt/hoclinux/o-dia.sh saoluu 300; sysctl -qw net.ipv4.ip_forward=0; rm -f /etc/sysctl.d/*ip* /etc/udev/rules.d/90-o* /etc/modprobe.d/chan*
+=kiem ip_forward bật lâu dài
+[[ $(sysctl -n net.ipv4.ip_forward) == 1 ]] || loi "ip_forward hiện đang tắt."; grep -Ehqs '^ *net\.ipv4\.ip_forward *= *1' /etc/sysctl.conf /etc/sysctl.d/*.conf || loi "Chưa ghi vào file cấu hình nên sẽ mất khi khởi động lại."
+=kiem Quy tắc udev tạo đúng liên kết
+d=$(lsblk -dno NAME,SERIAL | awk '$2=="saoluu"{print $1}'); [[ $(readlink -f /dev/o-sao-luu) == /dev/$d ]] || loi "/dev/o-sao-luu chưa trỏ tới ổ sao lưu /dev/$d."; grep -rqs 'o-sao-luu' /etc/udev/rules.d || loi "Liên kết này không do quy tắc udev tạo."
+=kiem Module usb_storage bị chặn
+! modprobe usb_storage 2>/dev/null || { modprobe -r usb_storage 2>/dev/null; loi "Vẫn nạp được usb_storage."; }
+=giai
+echo 'net.ipv4.ip_forward = 1' | sudo tee /etc/sysctl.d/90-ip-forward.conf
+sudo sysctl --system | tail -n 2
+echo 'install usb_storage /bin/false' | sudo tee /etc/modprobe.d/chan-usb.conf
+modprobe -n -v usb_storage
+lsblk -o NAME,SIZE,SERIAL
+o=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="saoluu"{print $1}')
+udevadm info --query=property --name="$o" | grep -i serial
+echo 'SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_SCSI_SERIAL}=="saoluu", SYMLINK+="o-sao-luu"' | sudo tee /etc/udev/rules.d/90-o-sao-luu.rules
+sudo udevadm control --reload
+sudo udevadm trigger --name-match="$o"
+sudo udevadm settle
+ls -l /dev/o-sao-luu
+=== 202.1
+~ Ứng dụng nội bộ đang được chạy bằng tay trong một cửa sổ terminal. Mỗi lần máy khởi động lại hoặc ứng dụng lỗi, ai đó phải vào bật lại. Bạn cần biến nó thành một dịch vụ đúng nghĩa.
+? Chương trình là `/srv/noi-bo/app.py`, nghe ở cổng 7000, chạy bằng tài khoản `www-data`.
+? Tên dịch vụ cần có: `noi-bo.service`. Giới hạn bộ nhớ đặt bằng file ghi đè, không sửa file chính.
+# Viết file đơn vị
+File do quản trị viên viết đặt trong `/etc/systemd/system`. `[Unit]` mô tả và thứ tự, `[Service]` cách chạy, `[Install]` thời điểm bật. `Restart=on-failure` cho tự chạy lại khi lỗi.
+$ sudo nano /etc/systemd/system/noi-bo.service
+$ systemd-analyze verify /etc/systemd/system/noi-bo.service
+# Nạp và bật
+Sau mỗi lần sửa phải `daemon-reload`. `enable` để chạy lúc khởi động, `--now` để chạy luôn.
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable --now noi-bo
+$ systemctl status noi-bo
+# Ghi đè cấu hình
+`systemctl edit` tạo file trong thư mục `noi-bo.service.d`. Các giá trị ở đó đè lên file chính. `systemd-delta` liệt kê mọi chỗ bị ghi đè. Đặt `MemoryMax=100M`.
+$ sudo systemctl edit noi-bo
+$ systemctl cat noi-bo
+$ systemd-delta --type=extended
+# Thử cho nó lỗi
+Dừng đột ngột tiến trình bằng KILL rồi xem systemd có bật lại không.
+$ sudo systemctl kill -s KILL noi-bo
+$ journalctl -u noi-bo -n 10
+# SysVinit
+Hệ thống cũ dùng script trong `/etc/init.d`, bật bằng `update-rc.d` trên Debian hoặc `chkconfig` trên Red Hat. Đề thi vẫn hỏi.
+> ExecStart cần đường dẫn đầy đủ: /usr/bin/python3 /srv/noi-bo/app.py
+> Phần [Install] cần WantedBy=multi-user.target thì enable mới có tác dụng.
+! Sửa file trong `/lib/systemd/system` sẽ mất khi cập nhật gói. Hãy dùng file ghi đè.
+! `Restart=always` cùng một lỗi cấu hình làm dịch vụ khởi động liên tục. systemd sẽ dừng sau vài lần, xem `StartLimitBurst`.
+=chuan-bi
+mkdir -p /srv/noi-bo; cat > /srv/noi-bo/app.py <<'X'
+from http.server import *
+class H(BaseHTTPRequestHandler):
+    def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b'noi bo ok\n')
+    def log_message(s,*a): pass
+HTTPServer(('127.0.0.1',7000),H).serve_forever()
+X
+rm -rf /etc/systemd/system/noi-bo.service*
+=kiem Dịch vụ đang chạy và tự chạy khi khởi động
+systemctl is-active -q noi-bo || loi "noi-bo.service chưa chạy."; [[ $(systemctl is-enabled noi-bo 2>/dev/null) == enabled ]] || loi "Dịch vụ chưa được enable."; [[ $(ps -o user= -p $(systemctl show -P MainPID noi-bo)) == www-data ]] || loi "Dịch vụ chưa chạy bằng www-data."; cho 'curl -s localhost:7000 | grep -q ok' 30 || loi "Cổng 7000 không trả lời."
+=kiem Tự bật lại sau khi lỗi
+p=$(systemctl show -P MainPID noi-bo 2>/dev/null); [[ ${p:-0} != 0 ]] || loi "Dịch vụ chưa chạy."; kill -9 $p; cho "q=\$(systemctl show -P MainPID noi-bo); [[ \$q != 0 && \$q != $p ]]" 60 || loi "Buộc dừng tiến trình mà systemd không bật lại. Kiểm tra dòng Restart."
+=kiem Ghi đè bộ nhớ mà không sửa file chính
+[[ $(systemctl show -P MemoryMax noi-bo) == 104857600 ]] || loi "MemoryMax đang là $(systemctl show -P MemoryMax noi-bo)."; ! grep -q MemoryMax /etc/systemd/system/noi-bo.service || loi "MemoryMax đang nằm trong file chính, hãy chuyển sang file ghi đè."
+=giai
+sudo tee /etc/systemd/system/noi-bo.service <<'X'
+[Unit]
+Description=Ứng dụng nội bộ
+After=network.target
+
+[Service]
+User=www-data
+ExecStart=/usr/bin/python3 /srv/noi-bo/app.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+X
+# systemctl edit làm đúng hai việc này: tạo thư mục .d và ghi file override.conf
+sudo mkdir -p /etc/systemd/system/noi-bo.service.d
+printf '[Service]\nMemoryMax=100M\n' | sudo tee /etc/systemd/system/noi-bo.service.d/override.conf
+sudo systemctl daemon-reload
+sudo systemctl enable --now noi-bo
+sleep 3
+curl http://localhost:7000
+systemctl cat noi-bo | tail -n 4
+=== 202.2
+~ Một máy chủ không khởi động được, màn hình dừng ở `grub rescue>`. Bạn tháo ổ của nó gắn sang máy này để cứu. Kiểm tra cho thấy GRUB đã bị ghi đè và hệ thống file có lỗi.
+? Ổ của máy hỏng có số serial là `mayhong`, dung lượng 800 MB, phân vùng 1 là hệ thống gốc.
+? Tuyệt đối không cài GRUB vào `/dev/sda`, đó là ổ của máy bạn.
+# Các chặng có thể hỏng
+Dừng ở `grub rescue>` là GRUB không tìm thấy phần còn lại của chính nó. Dừng ở `grub>` là thiếu file cấu hình. Kernel panic "unable to mount root" là sai tham số root hoặc thiếu driver trong initramfs.
+# Kiểm tra hệ thống file trước
+Luôn sửa hệ thống file khi chưa gắn. Chỉ gắn sau khi `e2fsck` báo sạch.
+$ lsblk -o NAME,SIZE,SERIAL
+$ sudo e2fsck -fy /dev/sdX1
+# Gắn và xem thiệt hại
+Gắn vào `/mnt` rồi xem `/mnt/boot`. Trên máy thật, bạn gắn thêm `/dev`, `/proc`, `/sys` rồi `chroot` để chạy lệnh như đang ở trong máy đó.
+$ sudo mount /dev/sdX1 /mnt
+$ ls /mnt /mnt/boot
+# Cài lại GRUB
+`--boot-directory` chỉ nơi đặt file của GRUB, tham số cuối là cả ổ, không phải phân vùng. Máy UEFI dùng `--target=x86_64-efi` và `efibootmgr` để thêm mục khởi động.
+$ sudo grub-install --target=i386-pc --boot-directory=/mnt/boot /dev/sdX
+# Viết lại cấu hình rồi tháo ổ
+File `/mnt/boot/grub/grub.cfg` đã mất. Có một bản sao lưu ở `/mnt/root/grub.cfg.bak`. Sau khi xong, tháo ổ bằng `umount` để ghi hết dữ liệu.
+$ sudo cp /mnt/root/ten-file.bak /mnt/boot/grub/grub.cfg
+$ sudo umount /mnt
+> Lấy đúng tên ổ: lsblk -dno NAME,SERIAL rồi tìm dòng mayhong.
+> Chạy đủ bốn bước theo thứ tự: e2fsck, mount, grub-install, chép grub.cfg.
+! `grub-install` vào nhầm ổ làm hỏng khả năng khởi động của chính máy cứu hộ.
+! Chạy `e2fsck` khi ổ đang gắn có thể làm mất dữ liệu.
+=chuan-bi
+d=$(/opt/hoclinux/o-dia.sh mayhong 800); echo 'start=2048,type=83,bootable' | sfdisk -q $d; udevadm settle; mkfs.ext4 -q -L goc2 ${d}1; mkdir -p /mnt; mount ${d}1 /mnt; mkdir -p /mnt/{boot,etc,root,srv}; echo may-hong > /mnt/etc/hostname; echo 'du lieu khach hang' > /mnt/srv/khach.db; echo gia > /mnt/boot/vmlinuz-6.1; printf 'set timeout=5\nmenuentry "Debian" {\n  linux /boot/vmlinuz-6.1 root=LABEL=goc2 ro\n}\n' > /mnt/root/grub.cfg.bak; echo x > /mnt/srv/tam; umount /mnt
+debugfs -w -R 'clri /srv/tam' ${d}1 2>/dev/null; debugfs -w -R 'set_super_value state 2' ${d}1 2>/dev/null; dd if=/dev/zero of=$d bs=440 count=1 conv=notrunc 2>/dev/null; dd if=/dev/sda bs=512 count=1 2>/dev/null | sha256sum > /root/sda-mbr
+=kiem Hệ thống file đã sạch lỗi
+udevadm settle; p=$(blkid -L goc2); [[ -n $p ]] || loi "Không tìm thấy hệ thống gốc của máy hỏng. Có thể ổ đã bị định dạng lại."; ! findmnt -n $p >/dev/null || loi "Ổ vẫn đang gắn. Hãy umount trước khi kiểm tra."; e2fsck -fn $p >/dev/null 2>&1 || loi "e2fsck vẫn thấy lỗi trên $p."
+=kiem GRUB cài lại đúng ổ
+d=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="mayhong"{print $1}'); dd if=$d bs=440 count=1 2>/dev/null | grep -aq GRUB || loi "Sector khởi động của $d chưa có GRUB."; [[ $(dd if=/dev/sda bs=512 count=1 2>/dev/null | sha256sum) == "$(cat /root/sda-mbr)" ]] || loi "Sector khởi động của /dev/sda đã bị thay đổi. Bạn cài nhầm ổ."
+=kiem Có grub.cfg và dữ liệu còn nguyên
+p=$(blkid -L goc2); ! findmnt -n $p >/dev/null || loi "Ổ vẫn đang gắn. Hãy umount trước."; t=$(mktemp -d); mount -o ro $p $t || loi "Không gắn được $p."; r=""; grep -q menuentry $t/boot/grub/grub.cfg 2>/dev/null || r="Chưa có grub.cfg trong /boot/grub của ổ."; grep -q 'khach hang' $t/srv/khach.db 2>/dev/null || r="Dữ liệu trong /srv/khach.db không còn."; umount $t; rmdir $t; [[ -z $r ]] || loi "$r"
+=giai
+lsblk -o NAME,SIZE,SERIAL
+o=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="mayhong"{print $1}')
+sudo e2fsck -fy "${o}1"
+sudo mount "${o}1" /mnt
+ls /mnt/boot
+sudo grub-install --target=i386-pc --boot-directory=/mnt/boot "$o"
+sudo cp /mnt/root/grub.cfg.bak /mnt/boot/grub/grub.cfg
+sudo umount /mnt
+=== 202.3
+~ Công ty nhận 40 máy trạm chưa có hệ điều hành. Thay vì cắm USB từng máy, bạn muốn chúng khởi động qua mạng và tự cài. Trước khi dựng, hãy chọn đúng trình khởi động cho từng loại thiết bị.
+? Bài này là câu hỏi, vì cần nhiều máy thật để thực hành đầy đủ.
+# Khởi động qua mạng với PXE
+Card mạng xin địa chỉ qua DHCP. Máy chủ DHCP trả lời kèm địa chỉ máy TFTP (`next-server`) và tên file (`filename`). Máy trạm tải bootloader qua TFTP, rồi bootloader tải kernel và initrd.
+# Họ SYSLINUX
+SYSLINUX dùng cho USB định dạng FAT, EXTLINUX cho ext4, ISOLINUX cho đĩa CD, PXELINUX cho mạng. `isohybrid` làm một file ISO khởi động được cả từ CD lẫn USB. File cấu hình là `pxelinux.cfg/default`.
+$ ls /usr/lib/ISOLINUX /usr/lib/EXTLINUX
+$ man isohybrid
+# UEFI
+Máy UEFI đọc file `.efi` từ phân vùng EFI. `systemd-boot` là menu đơn giản cho UEFI, cấu hình trong `loader/entries`. Với Secure Boot, file `shim.efi` được ký bởi Microsoft nạp tiếp GRUB.
+$ bootctl status
+# Thiết bị nhúng
+U-Boot là bootloader thường gặp trên bo mạch ARM và bộ định tuyến.
+> PXE luôn bắt đầu bằng DHCP, vì máy trạm chưa có địa chỉ IP.
+! Trong cùng một mạng có hai máy chủ DHCP thì PXE chạy lúc được lúc không.
+=hoi Thứ tự đúng khi khởi động qua PXE là gì?
+[ ] TFTP, DHCP, kernel, bootloader
+[x] DHCP, TFTP tải bootloader, bootloader tải kernel và initrd
+[ ] Kernel, DHCP, TFTP
+> Máy trạm cần địa chỉ IP và tên file từ DHCP trước khi tải được gì.
+=hoi Máy chủ DHCP dùng hai khai báo nào để chỉ đường cho PXE?
+[x] next-server và filename
+[ ] option routers và option domain-name
+[ ] range và default-lease-time
+> `next-server` là địa chỉ máy TFTP, `filename` là bootloader cần tải.
+=hoi Cần làm một USB khởi động định dạng FAT32 cho máy BIOS cũ. Dùng gì?
+[ ] U-Boot
+[x] SYSLINUX
+[ ] PXELINUX
+> SYSLINUX được viết cho hệ thống file FAT.
+=hoi Một bộ định tuyến dùng CPU ARM thường dùng bootloader nào?
+[ ] GRUB Legacy
+[ ] ISOLINUX
+[x] U-Boot
+> U-Boot hỗ trợ rất nhiều bo mạch nhúng.
+=hoi Máy bật Secure Boot. File nào được firmware tin và nạp đầu tiên?
+[x] shim.efi
+[ ] grub.cfg
+[ ] vmlinuz
+> shim có chữ ký được firmware chấp nhận, sau đó nó kiểm tra và nạp GRUB.
+=giai
+=== 203.1
+~ Ứng dụng báo cáo hay bị hệ thống dừng vì hết bộ nhớ. Chưa xin được tiền mua RAM, bạn thêm swap bằng một file, không phải chia lại ổ đĩa. Nhân tiện, bạn gắn ổ lưu trữ bằng đơn vị mount của systemd.
+? File swap cần có: `/swapfile`, dung lượng 256 MB.
+? Ổ lưu trữ có nhãn `luutru`, gắn vào `/srv/luu-tru` bằng đơn vị systemd, không dùng fstab.
+# Tạo file swap
+File phải có quyền 600 vì nó chứa nội dung bộ nhớ. Dùng `fallocate` hoặc `dd` để tạo.
+$ free -m
+$ sudo fallocate -l DUNG-LUONG /ten-file
+$ sudo chmod 600 /ten-file
+$ sudo mkswap /ten-file
+$ sudo swapon /ten-file
+# Giữ lại sau khi khởi động
+Thêm một dòng vào fstab. Với swap, điểm gắn là `none` và loại là `swap`. `swapon -a` bật mọi swap khai báo trong fstab.
+$ /ten-file none swap sw 0 0
+# Mức độ dùng swap
+`vm.swappiness` từ 0 tới 200, mặc định 60. Giá trị thấp làm kernel ưu tiên giữ dữ liệu trong RAM.
+$ cat /proc/sys/vm/swappiness
+# Đơn vị mount của systemd
+Tên file phải khớp điểm gắn: `/srv/luu-tru` thành `srv-luu\x2dtru.mount`. Dùng `systemd-escape` để có đúng tên. `What` là thiết bị, `Where` là điểm gắn, `Type` là loại.
+$ systemd-escape -p --suffix=mount /srv/luu-tru
+$ systemctl list-units --type=mount
+# Đồng bộ dữ liệu
+Dữ liệu ghi được giữ trong bộ nhớ một lúc rồi mới xuống ổ. `sync` buộc ghi ngay, nên chạy trước khi rút ổ.
+$ sync
+> Trong shell, đặt tên file trong dấu nháy đơn để \x2d không bị thay đổi.
+> What=LABEL=luutru là đủ, hoặc What=/dev/disk/by-label/luutru.
+! Tên file đơn vị không khớp `Where=` thì systemd từ chối với lỗi "Where= setting doesn't match unit name".
+! Tạo file swap trên Btrfs cần tắt copy-on-write trước, nếu không `swapon` báo lỗi.
+=chuan-bi
+swapoff -a; rm -f /swapfile; sed -i '/swap/d' /etc/fstab; d=$(/opt/hoclinux/o-dia.sh luutru 300); mkfs.ext4 -q -L luutru $d; mkdir -p /mnt; mount $d /mnt; echo 'kho 2026' > /mnt/kho.txt; umount /mnt; rm -f /etc/systemd/system/*.mount
+=kiem Swap 256 MB đang hoạt động
+swapon --show=NAME --noheadings | grep -qx /swapfile || loi "/swapfile chưa được bật."; s=$(($(stat -c %s /swapfile) >> 20)); (( s >= 250 && s <= 260 )) || loi "/swapfile có $s MB."; [[ $(stat -c %a /swapfile) == 600 ]] || loi "/swapfile có quyền $(stat -c %a /swapfile), cần 600."
+=kiem Swap còn sau khi khởi động lại
+grep -Eq '^/swapfile[[:space:]]+(none|swap)[[:space:]]+swap[[:space:]]' /etc/fstab || loi "Chưa khai báo /swapfile trong fstab."
+=kiem Ổ lưu trữ gắn bằng đơn vị systemd
+mountpoint -q /srv/luu-tru || loi "/srv/luu-tru chưa được gắn."; [[ -f /srv/luu-tru/kho.txt ]] || loi "Gắn nhầm ổ, không thấy kho.txt."; u="$(systemd-escape -p --suffix=mount /srv/luu-tru)"; [[ -f "/etc/systemd/system/$u" ]] || loi "Chưa có file /etc/systemd/system/$u."; [[ $(systemctl is-enabled "$u" 2>/dev/null) == enabled ]] || loi "Đơn vị mount chưa được enable."
+=giai
+sudo fallocate -l 256M /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+ten=$(systemd-escape -p --suffix=mount /srv/luu-tru)
+sudo tee "/etc/systemd/system/$ten" <<'X'
+[Unit]
+Description=Ổ lưu trữ
+
+[Mount]
+What=/dev/disk/by-label/luutru
+Where=/srv/luu-tru
+Type=ext4
+
+[Install]
+WantedBy=multi-user.target
+X
+sudo systemctl daemon-reload
+sudo systemctl enable --now "$ten"
+findmnt /srv/luu-tru
+swapon --show
+=== 203.2
+~ Một nhân viên xóa nhầm thư mục hợp đồng trên ổ Btrfs, may là đêm qua có tạo snapshot. Cùng lúc đó ổ XFS chứa video không gắn lên được sau khi mất điện. Bạn cần cứu cả hai.
+? Ổ Btrfs gắn sẵn ở `/srv/btrfs`. Snapshot nằm trong `/srv/btrfs/.snapshot`.
+? Ổ XFS là file ảnh `/srv/video.img`, đang không gắn.
+? Đọc báo cáo SMART có sẵn ở `~/smart.txt`, vì ổ của máy ảo không có dữ liệu SMART thật.
+# Snapshot của Btrfs
+Subvolume là một cây thư mục độc lập. Snapshot là bản sao tức thời của subvolume, chỉ tốn chỗ cho phần thay đổi. Snapshot không thay thế được sao lưu, vì vẫn nằm trên cùng ổ.
+$ sudo btrfs subvolume list /srv/btrfs
+$ ls /srv/btrfs/.snapshot
+# Khôi phục
+Chép thư mục bị xóa từ snapshot về chỗ cũ. `--reflink` dùng chung dữ liệu nên gần như tức thời. Sau đó tạo một snapshot mới chỉ đọc bằng `-r`, đặt tên `sau-khoi-phuc`.
+$ sudo cp -a --reflink=auto NGUON DICH
+$ sudo btrfs subvolume snapshot -r NGUON DICH
+# Sửa XFS
+XFS không dùng `fsck`. `xfs_repair -n` chỉ kiểm tra, bỏ `-n` để sửa. Chỉ thêm `-L` khi bắt buộc, vì nó bỏ phần nhật ký chưa ghi xong.
+$ sudo xfs_repair -n /srv/video.img
+# Đọc SMART
+`smartctl -H` cho kết luận chung, `-a` in hết. `Reallocated_Sector_Ct` là số sector hỏng đã được thay. `Current_Pending_Sector` là số sector đang nghi hỏng. Hai số này tăng là dấu hiệu cần thay ổ. Ghi `thay` hoặc `giu` vào `~/ket-luan.txt`.
+$ less ~/smart.txt
+> Thư mục bị xóa là /srv/btrfs/dulieu/hop-dong.
+> Chạy xfs_repair thẳng trên file ảnh được, không cần gắn.
+! Chạy `btrfs check --repair` khi chưa có bản sao lưu có thể làm hỏng nặng hơn.
+! Dòng "PASSED" của SMART không bảo đảm ổ còn tốt. Hãy đọc cả các giá trị thô.
+=chuan-bi
+mkdir -p /srv/btrfs; truncate -s 300M /var/lib/b.img; mkfs.btrfs -q /var/lib/b.img; mount -o loop /var/lib/b.img /srv/btrfs; cd /srv/btrfs; btrfs -q subvolume create dulieu; mkdir -p dulieu/hop-dong .snapshot; for i in 1 2 3; do echo "hop dong so $i" > dulieu/hop-dong/hd-$i.txt; done; echo khac > dulieu/khac.txt; btrfs -q subvolume snapshot -r dulieu .snapshot/dem-qua; rm -rf dulieu/hop-dong; cd /
+truncate -s 320M /srv/video.img; mkfs.xfs -q /srv/video.img; xfs_db -x -c 'agf 1' -c 'write freeblks 7' /srv/video.img >/dev/null 2>&1; xfs_db -x -c 'sb 0' -c 'write icount 999' /srv/video.img >/dev/null 2>&1
+printf 'SMART overall-health self-assessment test result: PASSED\n\nID# ATTRIBUTE_NAME          RAW_VALUE\n  5 Reallocated_Sector_Ct   1842\n  9 Power_On_Hours          41230\n194 Temperature_Celsius     39\n197 Current_Pending_Sector  316\n198 Offline_Uncorrectable   44\n' > $U/smart.txt; chown hocvien: $U/smart.txt
+=kiem Khôi phục được thư mục đã xóa
+for i in 1 2 3; do grep -qs "hop dong so $i" /srv/btrfs/dulieu/hop-dong/hd-$i.txt || loi "Thiếu hoặc sai dulieu/hop-dong/hd-$i.txt."; done
+=kiem Có snapshot mới chỉ đọc
+s=$(btrfs subvolume list /srv/btrfs | awk '{print $NF}' | grep 'sau-khoi-phuc$' | head -1); [[ -n $s ]] || loi "Chưa có snapshot tên sau-khoi-phuc."; [[ $(btrfs property get /srv/btrfs/$s ro) == ro=true ]] || loi "Snapshot này chưa phải loại chỉ đọc."
+=kiem XFS đã sửa xong
+xfs_repair -n /srv/video.img >/dev/null 2>&1 || loi "xfs_repair vẫn thấy lỗi trong video.img."
+=kiem Kết luận đúng về ổ đĩa
+grep -Eqi '^ *thay' $U/ket-luan.txt 2>/dev/null || loi "~/ket-luan.txt chưa có, hoặc kết luận chưa phù hợp với số sector hỏng."
+=giai
+sudo btrfs subvolume list /srv/btrfs
+sudo cp -a --reflink=auto /srv/btrfs/.snapshot/dem-qua/hop-dong /srv/btrfs/dulieu/
+ls /srv/btrfs/dulieu/hop-dong
+sudo btrfs subvolume snapshot -r /srv/btrfs/dulieu /srv/btrfs/.snapshot/sau-khoi-phuc
+sudo xfs_repair /srv/video.img
+sudo xfs_repair -n /srv/video.img
+grep -E 'Reallocated|Pending' ~/smart.txt
+echo thay > ~/ket-luan.txt
+=== 203.3
+~ Máy chủ nhân sự sắp được chuyển sang văn phòng khác bằng xe tải. Nếu ổ bị thất lạc, dữ liệu không được phép đọc được. Bạn mã hóa ổ dữ liệu, rồi thiết lập vài tiện ích đi kèm.
+? Ổ cần mã hóa có serial `nhansu`, 300 MB, chưa có dữ liệu. Mật khẩu dùng trong lab là `Lab-2026`.
+? Đặt tên lớp mã hóa là `mat`, gắn ở `/srv/mat`.
+? AutoFS phải tự gắn thư mục của `/srv/goc/tai-lieu` vào `/tu-gan/tai-lieu` khi có người truy cập.
+# Tạo lớp mã hóa LUKS
+`luksFormat` xóa sạch ổ và đặt mật khẩu. `open` tạo thiết bị đã giải mã trong `/dev/mapper`. Hệ thống file được tạo trên thiết bị đó, không tạo trên ổ gốc. Mỗi ổ LUKS chứa được nhiều mật khẩu. Bước tạo khóa chạy khá lâu trong lab.
+$ sudo cryptsetup luksFormat /dev/sdX
+$ sudo cryptsetup open /dev/sdX TEN
+$ sudo mkfs.ext4 /dev/mapper/TEN
+$ sudo cryptsetup luksDump /dev/sdX
+# AutoFS
+File chính `/etc/auto.master.d/*.autofs` ghi thư mục cha và file bản đồ. File bản đồ ghi tên thư mục con, tùy chọn và nguồn. Thư mục được gắn khi có người truy cập và tự tháo sau một thời gian.
+$ /tu-gan /etc/auto.tugan --timeout=60
+$ tai-lieu -fstype=bind :/srv/goc/tai-lieu
+# Tạo ảnh ISO
+`genisoimage` là tên trên Debian của `mkisofs`. `-J` và `-R` giữ tên dài và quyền file. Tạo `~/tai-lieu.iso` từ thư mục `/srv/goc/tai-lieu` rồi gắn thử.
+$ genisoimage -J -R -o ~/ten.iso /thu/muc
+$ sudo mount -o loop,ro ~/ten.iso /mnt
+> Để khỏi gõ mật khẩu hai lần: echo -n Lab-2026 | sudo cryptsetup luksFormat --batch-mode /dev/sdX -
+> Thêm --pbkdf pbkdf2 --pbkdf-force-iterations 1000 để lab chạy nhanh. Trên máy thật hãy bỏ hai tùy chọn này.
+! Quên mật khẩu LUKS là mất dữ liệu vĩnh viễn. Hãy sao lưu phần đầu bằng `luksHeaderBackup`.
+! Ổ đã mở khóa và đang gắn thì ai vào được máy cũng đọc được. Mã hóa chỉ bảo vệ khi ổ đã tháo hoặc máy đã tắt.
+=chuan-bi
+/opt/hoclinux/o-dia.sh nhansu 300; mkdir -p /srv/goc/tai-lieu; echo 'so tay' > /srv/goc/tai-lieu/so-tay.txt; rm -f /etc/auto.master.d/* /etc/auto.tugan; mkdir -p /etc/auto.master.d; systemctl stop autofs 2>/dev/null; true
+=kiem Ổ LUKS mở được bằng mật khẩu
+d=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="nhansu"{print $1}'); cryptsetup isLuks $d || loi "$d chưa phải ổ LUKS."; printf 'Lab-2026' | cryptsetup open --test-passphrase $d - 2>/dev/null || loi "Không mở được bằng mật khẩu Lab-2026."
+=kiem Ổ đã giải mã gắn ở /srv/mat
+[[ $(findmnt -no SOURCE /srv/mat) == /dev/mapper/mat ]] || loi "/srv/mat đang gắn từ: $(findmnt -no SOURCE /srv/mat || echo 'không có gì')."
+=kiem AutoFS tự gắn khi truy cập
+systemctl is-active -q autofs || loi "Dịch vụ autofs chưa chạy."; grep -q 'so tay' /tu-gan/tai-lieu/so-tay.txt 2>/dev/null || loi "Mở /tu-gan/tai-lieu mà không thấy so-tay.txt."
+=kiem Ảnh ISO đọc được
+f=$U/tai-lieu.iso; [[ -s $f ]] || loi "Chưa có ~/tai-lieu.iso."; isoinfo -R -f -i $f 2>/dev/null | grep -q '/so-tay.txt' || loi "Trong ISO không có so-tay.txt."
+=giai
+o=/dev/$(lsblk -dno NAME,SERIAL | awk '$2=="nhansu"{print $1}')
+printf 'Lab-2026' | sudo cryptsetup luksFormat --batch-mode --pbkdf pbkdf2 --pbkdf-force-iterations 1000 "$o" -
+printf 'Lab-2026' | sudo cryptsetup open "$o" mat -
+sudo mkfs.ext4 -q /dev/mapper/mat
+sudo mkdir -p /srv/mat
+sudo mount /dev/mapper/mat /srv/mat
+echo '/tu-gan /etc/auto.tugan --timeout=60' | sudo tee /etc/auto.master.d/tugan.autofs
+echo 'tai-lieu -fstype=bind :/srv/goc/tai-lieu' | sudo tee /etc/auto.tugan
+sudo systemctl restart autofs
+ls /tu-gan/tai-lieu
+genisoimage -quiet -J -R -o ~/tai-lieu.iso /srv/goc/tai-lieu
+sudo mount -o loop,ro ~/tai-lieu.iso /mnt
+ls /mnt
+sudo umount /mnt

@@ -1,0 +1,498 @@
+=== 108.1
+~ Nhật ký của máy may01 lệch 7 phút so với các máy khác, nên không ghép được sự kiện khi điều tra sự cố. Công ty có một máy chủ thời gian nội bộ, bạn cần cho may01 đồng bộ với nó.
+? Máy chủ thời gian nội bộ là `10.10.0.1`, chạy giao thức NTP.
+? Đồng hồ phần cứng của máy lab luôn theo giờ máy tính của bạn, nên lệnh ghi vào đó không có tác dụng ở đây.
+? Dùng `chrony`, file cấu hình là `/etc/chrony/chrony.conf`. Các máy chủ trên Internet không truy cập được.
+# Hai chiếc đồng hồ
+Đồng hồ phần cứng (RTC) chạy bằng pin cả khi tắt máy. Đồng hồ hệ thống do kernel giữ, lấy giá trị từ RTC lúc khởi động. Nên để RTC theo UTC.
+$ date
+$ sudo hwclock --show
+$ timedatectl
+# Chọn nguồn thời gian
+Trong chrony.conf, `server` là một máy, `pool` là một nhóm máy. `iburst` gửi nhanh vài gói lúc đầu để đồng bộ sớm. Hãy thay dòng `pool` mặc định bằng máy nội bộ.
+$ sudo nano /etc/chrony/chrony.conf
+$ sudo systemctl enable chrony
+$ sudo systemctl restart chrony
+# Chỉnh ngay khi lệch nhiều
+chrony thường chỉnh từ từ để không làm giờ nhảy. Khi lệch lớn, `makestep` chỉnh ngay lập tức.
+$ sudo chronyc makestep
+# Kiểm tra
+Trong `chronyc sources`, dấu `^*` là nguồn đang dùng. `tracking` cho biết độ lệch. Cuối cùng ghi giờ hệ thống vào đồng hồ phần cứng.
+$ chronyc sources
+$ chronyc tracking
+$ sudo hwclock --systohc
+> Dòng cần thêm: server 10.10.0.1 iburst
+> Sau khi khởi động lại chrony, chờ khoảng 10 giây rồi mới xem sources.
+! Chạy `ntpd` hoặc `systemd-timesyncd` cùng lúc với chrony thì các dịch vụ tranh nhau chỉnh giờ.
+! Nhảy giờ trên máy chạy cơ sở dữ liệu có thể gây lỗi. Trên máy đó hãy để chrony chỉnh từ từ.
+=chuan-bi
+ip netns add gio; ip link add v-gio type veth peer name eth0 netns gio; ip addr add 10.10.0.2/24 dev v-gio; ip link set v-gio up; ip -n gio addr add 10.10.0.1/24 dev eth0; ip -n gio link set eth0 up; ip -n gio link set lo up
+mkdir -p /run/gio; printf 'local stratum 5\nallow all\nbindcmdaddress /run/gio/c.sock\npidfile /run/gio/c.pid\ncmdport 0\ndriftfile /run/gio/drift\n' > /run/gio/c.conf; chown -R _chrony: /run/gio
+systemctl stop chrony 2>/dev/null; cp /etc/chrony/chrony.conf /root/; grep -q '^pool' /etc/chrony/chrony.conf || echo 'pool 2.debian.pool.ntp.org iburst' >> /etc/chrony/chrony.conf; date -u +%s > /root/gio-goc; cat /proc/uptime | cut -d. -f1 > /root/up-goc
+systemd-run -q --collect --unit=may-gio ip netns exec gio python3 -c "
+import socket,struct,time
+goc=$(date +%s.%N)-$(cut -d' ' -f1 /proc/uptime)
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(('10.10.0.1',123))
+def n(): return goc+time.monotonic()+2208988800
+def g(t): return struct.pack('!II',int(t),int((t%1)*2**32))
+while 1:
+    d,a=s.recvfrom(512); r=n()
+    s.sendto(struct.pack('!BBbb',(4<<3)|4,2,6,-20)+struct.pack('!II',0,10)+b'GPS\0'+g(r-5)+d[40:48]+g(r)+g(n()),a)"
+sleep 1; date -s "-7 minutes" >/dev/null
+=kiem chrony dùng máy chủ nội bộ
+systemctl is-active -q chrony || loi "Dịch vụ chrony chưa chạy."; grep -Eq '^ *(server|pool|peer) +10\.10\.0\.1' /etc/chrony/chrony.conf || loi "chrony.conf chưa khai báo 10.10.0.1."; cho "chronyc -n sources | grep -q '^\^\* 10.10.0.1'" 30 || loi "chrony chưa chọn 10.10.0.1 làm nguồn: $(chronyc -n sources | tail -1)"
+=kiem Độ lệch dưới 1 giây
+t=$(( $(cat /root/gio-goc) + $(cut -d. -f1 /proc/uptime) - $(cat /root/up-goc) )); l=$(( $(date +%s) - t )); (( l > -4 && l < 4 )) || loi "Giờ hệ thống còn lệch khoảng $l giây."
+=kiem chrony tự chạy khi khởi động
+[[ $(systemctl is-enabled chrony 2>/dev/null) == enabled ]] || loi "Dịch vụ chrony chưa được enable."
+=giai
+timedatectl
+sudo sed -i 's/^pool /#pool /; s/^server /#server /' /etc/chrony/chrony.conf
+echo 'server 10.10.0.1 iburst' | sudo tee -a /etc/chrony/chrony.conf
+sudo systemctl enable --now chrony
+sudo systemctl restart chrony
+sleep 12
+chronyc -n sources
+sudo chronyc makestep
+sudo hwclock --systohc
+chronyc tracking | head -n 5
+=== 108.2
+~ Log của ứng dụng kho hàng đang trộn lẫn trong /var/log/syslog, file này lớn tới mức không mở nổi. Bạn cần tách log ứng dụng ra file riêng và xoay vòng để không đầy ổ.
+? Ứng dụng ghi log qua syslog với nguồn `local0`.
+? File riêng cần có là `/var/log/kho-hang.log`. Giữ 7 bản, mỗi ngày một bản, có nén.
+# Nguồn và mức log
+Mỗi thông báo syslog có nguồn (facility) như `auth`, `mail`, `cron`, `local0` tới `local7`, và mức (priority) từ `debug` tới `emerg`. `local0.*` là mọi mức của local0, `local0.err` là từ mức err trở lên.
+# Viết quy tắc cho rsyslog
+Đặt file `.conf` trong `/etc/rsyslog.d`. Cột đầu là bộ lọc, cột sau là nơi ghi. Dòng `& stop` sau đó ngăn thông báo đi tiếp vào `/var/log/syslog`.
+$ sudo nano /etc/rsyslog.d/30-kho-hang.conf
+$ sudo rsyslogd -N1
+$ sudo systemctl restart rsyslog
+# Gửi thử
+`logger` tạo một thông báo syslog, `-p` chọn nguồn và mức, `-t` đặt nhãn.
+$ logger -p local0.info -t kho-hang "thu mot dong"
+$ sudo tail -n 2 /var/log/kho-hang.log
+# Xoay vòng
+Mỗi file trong `/etc/logrotate.d` mô tả cách xoay. `-d` chạy thử không thay đổi gì, `-f` buộc xoay ngay.
+$ sudo nano /etc/logrotate.d/kho-hang
+$ sudo logrotate -d /etc/logrotate.d/kho-hang
+$ sudo logrotate -f /etc/logrotate.d/kho-hang
+> Hai dòng cho rsyslog: local0.* /var/log/kho-hang.log và & stop
+> Khối logrotate cần có: daily, rotate 7, compress, missingok, và postrotate gọi /usr/lib/rsyslog/rsyslog-rotate
+! Không báo cho rsyslog sau khi xoay thì nó vẫn ghi vào file cũ đã đổi tên.
+! Log của journald mất sau khi khởi động lại nếu chưa có thư mục `/var/log/journal`.
+=chuan-bi
+rm -f /etc/rsyslog.d/*kho* /etc/logrotate.d/kho* /var/log/kho-hang*; systemctl start rsyslog; for i in $(seq 20); do logger -p local0.info -t kho-hang "nhap hang $i"; done
+=kiem Log local0 ra file riêng
+m=thu-$RANDOM$RANDOM; logger -p local0.warning -t kho-hang $m; cho "grep -q $m /var/log/kho-hang.log" 12 || loi "Gửi thử một dòng qua local0 mà không thấy trong /var/log/kho-hang.log."
+=kiem Log ứng dụng không còn lẫn vào syslog
+[[ -f /var/log/kho-hang.log ]] || loi "Chưa có file log riêng."; m=thu-$RANDOM$RANDOM; logger -p local0.info -t kho-hang $m; sleep 2; ! grep -q $m /var/log/syslog || loi "Dòng của local0 vẫn xuất hiện trong /var/log/syslog."
+=kiem Xoay mỗi ngày, giữ 7 bản, có nén
+f=$(grep -ls '/var/log/kho-hang.log' /etc/logrotate.d/* | head -1); [[ -n $f ]] || loi "Chưa có cấu hình logrotate cho kho-hang.log."; for k in '^\s*daily' '^\s*rotate +7\s*$' '^\s*compress'; do grep -Eq "$k" $f || loi "Trong $f thiếu: $(tr -d '^\\s*$+' <<< "$k")"; done; logrotate -d $f >/dev/null 2>&1 || loi "logrotate báo lỗi cú pháp."
+=kiem Đã xoay thử thành công
+[[ -n $(ls /var/log/kho-hang.log[.-]* 2>/dev/null) ]] || loi "Chưa thấy bản log đã xoay."; m=thu-$RANDOM; logger -p local0.info $m; cho "grep -q $m /var/log/kho-hang.log" 12 || loi "Sau khi xoay, log mới không vào kho-hang.log. Kiểm tra postrotate."
+=giai
+printf 'local0.* /var/log/kho-hang.log\n& stop\n' | sudo tee /etc/rsyslog.d/30-kho-hang.conf
+sudo rsyslogd -N1
+sudo systemctl restart rsyslog
+logger -p local0.info -t kho-hang "thu mot dong"
+sudo tee /etc/logrotate.d/kho-hang <<'X'
+/var/log/kho-hang.log {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    postrotate
+        /usr/lib/rsyslog/rsyslog-rotate
+    endscript
+}
+X
+sleep 2
+sudo logrotate -f /etc/logrotate.d/kho-hang
+ls -l /var/log/kho-hang*
+=== 108.3
+~ Cron và nhiều dịch vụ gửi cảnh báo bằng thư cho root, nhưng không ai đăng nhập root để đọc. Tháng trước ổ đĩa báo lỗi suốt hai tuần mà không ai biết. Bạn cần chuyển thư của root về người đọc được, và dọn hàng đợi thư đang kẹt.
+? Máy chạy Postfix, chỉ gửi thư nội bộ. Thư của root phải tới tài khoản `hocvien`.
+? Tài khoản `ha` đi công tác, muốn thư của mình được chuyển cho `nam`, tự cấu hình trong thư mục nhà.
+# MTA là gì
+MTA nhận và chuyển thư giữa các máy, ví dụ Postfix, Exim, Sendmail. Các MTA đều có lệnh tên `sendmail` để chương trình khác gọi. Hộp thư nằm ở `/var/mail/tên`.
+$ echo 'noi dung' | mail -s 'tieu de' hocvien
+$ mail
+# Bí danh toàn hệ thống
+`/etc/aliases` có dạng `tên: nơi-nhận`. Sửa xong phải chạy `newaliases` để tạo lại cơ sở dữ liệu.
+$ sudo nano /etc/aliases
+$ sudo newaliases
+# Chuyển tiếp của từng người
+File `~/.forward` chứa địa chỉ nhận. File phải thuộc về chính người đó và người khác không ghi được.
+$ echo nam | sudo -u ha tee /home/ha/.forward
+# Hàng đợi
+`mailq` hoặc `postqueue -p` liệt kê thư đang chờ. `postqueue -f` thử gửi lại ngay, `postsuper -d MÃ` xóa một thư, `-d ALL` xóa tất cả. Các thư đang kẹt là thư gửi tới tên miền không tồn tại.
+$ mailq
+$ sudo postsuper -d ALL
+> Dòng cần có trong /etc/aliases: root: hocvien
+> Thử lại bằng cách gửi thư cho root, rồi gõ mail ở tài khoản hocvien.
+! Sửa `/etc/aliases` mà quên `newaliases` thì Postfix vẫn dùng bản cũ.
+! Hai người `.forward` cho nhau tạo thành vòng lặp, thư sẽ bị trả lại.
+=chuan-bi
+for u in ha nam; do id $u >/dev/null 2>&1 || useradd -m -s /bin/bash $u; done; rm -f /home/ha/.forward; sed -i '/^root:/d' /etc/aliases; newaliases; : > /var/mail/hocvien; chown hocvien:mail /var/mail/hocvien
+postconf -e 'myhostname=may01' 'inet_interfaces=loopback-only' 'mydestination=may01, localhost, lab.test' 'default_transport=smtp' 'relay_transport=smtp' 'inet_protocols=ipv4'; systemctl restart postfix; cho 'postfix status'; for i in 1 2 3; do echo "bao cao $i" | mail -s "Bao cao $i" doi-tac@khong-ton-tai.test; done; sleep 4
+=kiem Thư của root về tài khoản hocvien
+m=thu-$RANDOM$RANDOM; echo $m | sendmail root; cho "grep -q $m /var/mail/hocvien" 30 || loi "Gửi thử thư cho root mà không thấy trong hộp thư của hocvien."
+=kiem Chuyển tiếp thư của ha bằng .forward
+[[ -f /home/ha/.forward ]] || loi "Chưa có /home/ha/.forward."; [[ $(stat -c %U /home/ha/.forward) == ha ]] || loi "File .forward phải thuộc về ha."; m=thu-$RANDOM$RANDOM; echo $m | sendmail ha; cho "grep -q $m /var/mail/nam" 30 || loi "Gửi thử thư cho ha mà không tới hộp thư của nam."
+=kiem Hàng đợi trống
+mailq | grep -q 'Mail queue is empty' || loi "Hàng đợi còn $(mailq | grep -cE '^[0-9A-F]{6,}') thư."
+=giai
+echo 'root: hocvien' | sudo tee -a /etc/aliases
+sudo newaliases
+echo 'thu canh bao' | mail -s 'Thu' root
+echo nam | sudo -u ha tee /home/ha/.forward
+mailq
+sudo postsuper -d ALL
+mailq
+sleep 3
+tail -n 5 /var/mail/hocvien
+=== 108.4
+~ Kế toán báo bấm in mãi không ra giấy. Kiểm tra thì thấy một lệnh in lỗi nằm đầu hàng đợi chặn hết các lệnh sau. Bạn cần dọn hàng đợi và chuyển tạm sang máy in PDF.
+? Hệ thống in là CUPS. Máy in hỏng tên `LaserTang2`, máy in PDF tên `PDF`.
+? File in ra của máy PDF nằm trong `~/PDF`.
+# Xem máy in và hàng đợi
+`lpstat -t` cho biết mọi thứ: máy in, trạng thái, mặc định, lệnh in đang chờ. `lpq -P` xem hàng đợi của một máy.
+$ lpstat -t
+$ lpq -P LaserTang2
+# Xóa lệnh in kẹt
+`lprm` hoặc `cancel` xóa theo số lệnh. `cancel -a MÁY` xóa hết của một máy.
+$ cancel -a ten-may-in
+# Đổi máy in mặc định
+`lpadmin -d` đặt mặc định cho cả hệ thống, `lpoptions -d` đặt cho riêng bạn. `cupsdisable` và `cupsenable` tạm dừng và cho chạy lại một máy in.
+$ sudo lpadmin -d ten-may-in
+# In thử
+`lpr` là lệnh kiểu BSD, `lp` là kiểu System V, cả hai đều có trong CUPS. In file `/etc/hostname` ra máy mặc định rồi xem thư mục PDF.
+$ lpr /etc/hostname
+$ ls ~/PDF
+> Xóa lệnh in của người khác cần sudo.
+> CUPS còn có trang quản trị ở cổng 631, chỉ mở trên chính máy đó.
+! Khởi động lại CUPS không xóa được lệnh in kẹt, vì hàng đợi được lưu trên đĩa.
+! Máy in ở trạng thái disabled vẫn nhận lệnh in mới, chúng chỉ nằm chờ.
+=chuan-bi
+systemctl start cups; cho 'lpstat -r | grep -q "is running"' 60; for i in 1 2 3; do cancel -a LaserTang2 2>/dev/null; break; done; lpadmin -x LaserTang2 2>/dev/null; lpadmin -p LaserTang2 -E -v file:///dev/null -m raw 2>/dev/null; lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd 2>/dev/null || lpadmin -p PDF -E -v cups-pdf:/ -P /usr/share/ppd/cups-pdf/CUPS-PDF_opt.ppd 2>/dev/null
+cupsdisable -r "het giay" LaserTang2; lpadmin -d LaserTang2; for i in 1 2 3; do echo "hoa don $i" | lp -d LaserTang2 -t "hoa-don-$i" >/dev/null; done; rm -rf $U/PDF; true
+=kiem Lệnh in kẹt đã xóa
+n=$(lpstat -o LaserTang2 2>/dev/null | wc -l); [[ $n == 0 ]] || loi "LaserTang2 còn $n lệnh in đang chờ."
+=kiem Máy in PDF là mặc định
+[[ $(lpstat -d) == *': PDF' ]] || loi "$(lpstat -d)"
+=kiem In thử thành công
+cho "[[ -n \$(find $U/PDF -name '*.pdf' -size +0 2>/dev/null) ]]" 40 || loi "Chưa có file PDF nào trong ~/PDF."
+=giai
+lpstat -t
+sudo cancel -a LaserTang2
+sudo lpadmin -d PDF
+lpstat -d
+lpr /etc/hostname
+sleep 15
+ls -l ~/PDF
+=== 109.1
+~ Văn phòng mới có 4 phòng ban dùng chung một dải mạng. Quản lý muốn mỗi phòng một mạng con riêng để dễ kiểm soát. Bạn lập bảng chia mạng và trả lời vài câu hỏi của đồng nghiệp về cổng dịch vụ.
+? Dải được cấp là `192.168.10.0/24`. Chia đều thành 4 mạng con.
+? Ghi bảng vào `~/chia-mang.txt`, mỗi dòng: `mạng/số-bit địa-chỉ-broadcast`, xếp từ nhỏ tới lớn.
+? Ghi cổng dịch vụ vào `~/cong.txt`, mỗi dòng: `tên cổng`, gồm: ssh, smtp, domain, http, https, imaps, ldap, snmp.
+# Cách đọc CIDR
+`/24` nghĩa là 24 bit đầu chỉ mạng, còn 8 bit cho máy, tức 256 địa chỉ. Thêm một bit cho phần mạng thì chia đôi mạng. Cần 4 mạng con thì thêm 2 bit.
+# Tính bằng công cụ
+`ipcalc` in địa chỉ mạng, broadcast, dải máy dùng được. Hai địa chỉ đầu và cuối của mỗi mạng dành cho mạng và broadcast.
+$ ipcalc 172.16.5.0/25
+# IPv6 và các giao thức
+Địa chỉ IPv6 dài 128 bit, `fe80::/10` là địa chỉ nội bộ của từng đường mạng. TCP có kiểm tra và gửi lại, UDP thì không, ICMP dùng cho thông báo lỗi và `ping`.
+# Các cổng thường gặp
+`/etc/services` là bảng tên và số cổng. `getent services` tra theo tên hoặc số.
+$ getent services telnet
+$ grep -w 3306 /etc/services
+> 256 địa chỉ chia 4 là 64 địa chỉ mỗi mạng, tức là /26.
+> Dòng đầu tiên: 192.168.10.0/26 192.168.10.63
+! Địa chỉ mạng và broadcast không gán được cho máy. Mạng `/26` có 62 địa chỉ dùng được, không phải 64.
+! DNS dùng cả UDP 53 và TCP 53. Chỉ mở UDP thì chép vùng và câu trả lời dài bị lỗi.
+=chuan-bi
+true
+=kiem 4 dải không chồng nhau, đúng mạng và broadcast
+f=$U/chia-mang.txt; [[ -s $f ]] || loi "Chưa có ~/chia-mang.txt."; d=$'192.168.10.0/26 192.168.10.63\n192.168.10.64/26 192.168.10.127\n192.168.10.128/26 192.168.10.191\n192.168.10.192/26 192.168.10.255'; [[ "$(awk 'NF{print $1,$2}' $f)" == "$d" ]] || loi "Bảng chưa đúng ở dòng $(diff <(echo "$d") <(awk 'NF{print $1,$2}' $f) | head -1 | grep -oE '^[0-9]+')."
+=kiem Ghép đúng cổng với dịch vụ
+f=$U/cong.txt; [[ -s $f ]] || loi "Chưa có ~/cong.txt."; for x in ssh:22 smtp:25 domain:53 http:80 https:443 imaps:993 ldap:389 snmp:161; do grep -Eqi "^ *${x%:*}[ :=]+${x#*:} *$" $f || loi "Cổng của ${x%:*} chưa có hoặc chưa đúng."; done
+=giai
+for i in 0 64 128 192; do
+  echo "192.168.10.$i/26 192.168.10.$((i + 63))"
+done > ~/chia-mang.txt
+cat ~/chia-mang.txt
+ipcalc 192.168.10.64/26
+for s in ssh smtp domain http https imaps ldap snmp; do
+  getent services $s | awk '{split($2, c, "/"); print $1, c[1]}'
+done > ~/cong.txt
+cat ~/cong.txt
+=== 109.2
+~ Máy chủ in của văn phòng hay đổi IP sau mỗi lần mất điện, cả phòng phải cài lại máy in. Bạn cần đặt IP tĩnh bằng NetworkManager và đổi tên máy cho đúng quy ước.
+? Card cần cấu hình là `lan0`, hiện chưa có địa chỉ.
+? IP `192.168.50.20/24`, gateway `192.168.50.1`, DNS `192.168.50.1`. Tên máy `may-in`.
+# Xem hiện trạng
+NetworkManager tách riêng thiết bị (device) và cấu hình (connection). Một thiết bị có thể có nhiều cấu hình nhưng chỉ dùng một cái mỗi lúc.
+$ nmcli device
+$ nmcli connection show
+$ ip address show lan0
+# Tạo cấu hình IP tĩnh
+`ipv4.method manual` nghĩa là không dùng DHCP. Cấu hình được lưu trong `/etc/NetworkManager/system-connections` nên còn nguyên sau khi khởi động.
+$ sudo nmcli connection add type ethernet ifname CARD con-name TEN \
+$   ipv4.method manual ipv4.addresses IP/24 ipv4.gateway GW ipv4.dns DNS
+# Bật và kiểm tra
+`up` áp dụng cấu hình. Sửa sau này dùng `nmcli connection modify`, rồi `up` lại.
+$ sudo nmcli connection up TEN
+$ ip route
+# Đặt tên máy
+`hostnamectl` ghi vào `/etc/hostname` và đổi ngay. Hãy sửa cả `/etc/hosts` để tên mới phân giải được trên chính máy.
+$ sudo hostnamectl set-hostname ten-may
+$ getent hosts ten-may
+> Đặt tên cấu hình là van-phong cho dễ nhớ.
+> Trong /etc/hosts, thay may01 bằng may-in ở dòng 127.0.1.1.
+! `ip addr add` chỉ thêm địa chỉ tạm thời, mất khi khởi động lại.
+! Khi đổi IP máy chủ qua SSH, hãy chắc chắn có cách vào khác, vì kết nối hiện tại sẽ bị ngắt.
+=chuan-bi
+ip link del lan0 2>/dev/null; ip netns add vp; ip link add lan0 type veth peer name eth0 netns vp; ip -n vp addr add 192.168.50.1/24 dev eth0; ip -n vp link set eth0 up; ip -n vp link set lo up; rm -f /etc/NetworkManager/system-connections/*; printf '[main]\nplugins=keyfile\nno-auto-default=*\n[keyfile]\nunmanaged-devices=except:interface-name:lan0\n[device-lan0]\nmatch-device=interface-name:lan0\nmanaged=1\n' > /etc/NetworkManager/conf.d/lab.conf; printf 'ENV{ID_NET_DRIVER}=="veth", ENV{NM_UNMANAGED}="0"\n' > /etc/udev/rules.d/99-lab-nm.rules; udevadm control -R; udevadm trigger -c add /sys/class/net/lan0 2>/dev/null
+hostnamectl set-hostname may01; printf '127.0.0.1 localhost\n127.0.1.1 may01\n' > /etc/hosts; systemctl restart NetworkManager; cho "nmcli -t device | grep -q '^lan0:'" 60
+=kiem IP tĩnh đúng và được lưu lại
+ip -4 -o addr show lan0 | grep -q ' 192.168.50.20/24 ' || loi "lan0 đang có: $(ip -4 -o addr show lan0 | awk '{print $4}' | xargs)"; f=$(grep -rls 'address1=192.168.50.20/24\|addresses=192.168.50.20/24' /etc/NetworkManager/system-connections | head -1); [[ -n $f ]] || loi "Địa chỉ này chưa được lưu trong NetworkManager, sẽ mất khi khởi động lại."; grep -q '^method=manual' $f || loi "Cấu hình chưa phải kiểu manual."
+=kiem Gateway và DNS đúng
+[[ $(ip route show default) == *'via 192.168.50.1 dev lan0'* ]] || loi "Chưa có tuyến mặc định qua 192.168.50.1."; grep -rqs '^dns=192.168.50.1' /etc/NetworkManager/system-connections || loi "Chưa khai báo DNS 192.168.50.1."; ping -c1 -W3 192.168.50.1 >/dev/null || loi "Không ping được gateway."
+=kiem Tên máy là may-in
+[[ $(hostname) == may-in && $(cat /etc/hostname) == may-in ]] || loi "Tên máy đang là $(hostname)."; grep -Eq '^127\.0\.1\.1[[:space:]].*\bmay-in\b' /etc/hosts || loi "/etc/hosts chưa có tên may-in."
+=giai
+nmcli device
+sudo nmcli connection add type ethernet ifname lan0 con-name van-phong ipv4.method manual ipv4.addresses 192.168.50.20/24 ipv4.gateway 192.168.50.1 ipv4.dns 192.168.50.1
+sudo nmcli connection up van-phong
+ip address show lan0
+ip route
+ping -c 2 192.168.50.1
+sudo sed -i 's/may01/may-in/' /etc/hosts
+sudo hostnamectl set-hostname may-in
+hostname
+=== 109.3
+~ Ứng dụng web không kết nối được cơ sở dữ liệu từ sáng nay. Đội ứng dụng nói do mạng, đội mạng nói do máy chủ. Bạn kiểm tra lần lượt từng lớp để tìm đúng chỗ hỏng rồi sửa.
+? Máy bạn có địa chỉ `10.20.1.10`. Bộ định tuyến là `10.20.1.1`.
+? Cơ sở dữ liệu ở `10.20.2.10`, cổng `5432`, nằm sau bộ định tuyến.
+? Chỉ được sửa trên máy của bạn. Máy chủ và bộ định tuyến đang hoạt động tốt.
+# Lớp liên kết và địa chỉ
+Card phải ở trạng thái UP và có đúng địa chỉ.
+$ ip -br link
+$ ip -br address
+# Bảng định tuyến
+`ip route get` cho biết gói tới một địa chỉ sẽ đi đường nào. So với sơ đồ mạng ở trên.
+$ ip route
+$ ip route get 10.20.2.10
+# Kiểm tra theo từng chặng
+`ping` kiểm tra lớp mạng, `traceroute` cho thấy gói dừng ở chặng nào.
+$ ping -c 2 10.20.1.1
+$ traceroute -n 10.20.2.10
+# Kiểm tra cổng
+`nc -zv` thử mở kết nối TCP. "Connection refused" nghĩa là tới được máy nhưng không có dịch vụ. Hết thời gian chờ thì thường do định tuyến hoặc tường lửa.
+$ nc -zvw3 10.20.2.10 5432
+$ ss -tln
+# Sửa tuyến và ghi lại nguyên nhân
+Xóa tuyến sai rồi thêm tuyến đúng. Ghi địa chỉ gateway sai vào `~/nguyen-nhan.txt`.
+$ sudo ip route del MANG/24
+$ sudo ip route add MANG/24 via GATEWAY-DUNG
+> Tuyến tới 10.20.2.0/24 đang đi qua một địa chỉ không có máy nào.
+> sudo ip route replace 10.20.2.0/24 via 10.20.1.1 vừa xóa vừa thêm trong một lệnh.
+! Ping được không có nghĩa là cổng dịch vụ mở, và ngược lại nhiều máy chặn ping nhưng vẫn phục vụ bình thường.
+! Tuyến thêm bằng `ip route` mất khi khởi động lại. Ghi vào cấu hình mạng khi đã chắc chắn.
+=chuan-bi
+for n in rt db; do ip netns add $n; ip -n $n link set lo up; done; ip link add lan1 type veth peer name eth0 netns rt; ip addr add 10.20.1.10/24 dev lan1; ip link set lan1 up; ip -n rt addr add 10.20.1.1/24 dev eth0; ip -n rt link set eth0 up
+ip -n rt link add eth1 type veth peer name eth0 netns db; ip -n rt addr add 10.20.2.1/24 dev eth1; ip -n rt link set eth1 up; ip -n db addr add 10.20.2.10/24 dev eth0; ip -n db link set eth0 up; ip -n db route add default via 10.20.2.1; ip netns exec rt sysctl -qw net.ipv4.ip_forward=1
+ip route add 10.20.2.0/24 via 10.20.1.254; systemd-run -q --collect --unit=db-gia ip netns exec db ncat -lk 5432 -c 'echo san-sang'; sleep 1
+=kiem Chỉ ra gateway bị khai báo sai
+grep -qw '10.20.1.254' $U/nguyen-nhan.txt 2>/dev/null || loi "~/nguyen-nhan.txt chưa có đúng địa chỉ gateway sai."
+=kiem Tuyến đã được sửa
+[[ $(ip route get 10.20.2.10) == *'via 10.20.1.1 '* ]] || loi "Gói tới 10.20.2.10 đang đi: $(ip route get 10.20.2.10 | head -1)"
+=kiem Kết nối được cổng 5432
+nc -zw3 10.20.2.10 5432 2>/dev/null || loi "Chưa kết nối được 10.20.2.10 cổng 5432."
+=giai
+ip -br address
+ip route
+ping -c 1 -W 2 10.20.1.1
+nc -zvw3 10.20.2.10 5432
+echo 10.20.1.254 > ~/nguyen-nhan.txt
+sudo ip route replace 10.20.2.0/24 via 10.20.1.1
+ip route get 10.20.2.10
+nc -zvw3 10.20.2.10 5432
+=== 109.4
+~ Sau khi đổi máy chủ DNS, nhiều máy không mở được trang app.noi-bo nữa. Người dùng vẫn vào được bằng IP. Bạn cần sửa phần phân giải tên trên máy này.
+? Máy chủ DNS nội bộ mới là `10.30.0.53`.
+? Trong lúc chờ sửa DNS, tên `in.noi-bo` phải trỏ tới `10.30.0.99` bằng file hosts.
+# Hai đường phân giải tên
+Chương trình hỏi thư viện hệ thống, thư viện đọc dòng `hosts:` trong `/etc/nsswitch.conf` để biết thứ tự: `files` là `/etc/hosts`, `dns` là máy chủ DNS.
+$ grep hosts /etc/nsswitch.conf
+# resolv.conf
+`nameserver` là địa chỉ máy chủ DNS, tối đa ba dòng. `search` là phần đuôi tự thêm vào tên ngắn.
+$ cat /etc/resolv.conf
+# dig, host và getent khác nhau ở đâu
+`dig` và `host` hỏi thẳng máy chủ DNS, không đọc `/etc/hosts`. `getent hosts` đi đúng con đường mà chương trình thật sử dụng. `dig @máy-chủ` hỏi một máy chủ cụ thể.
+$ dig +short app.noi-bo @10.30.0.53
+$ getent hosts app.noi-bo
+# Sửa
+Trỏ resolv.conf về máy chủ mới. Sửa nsswitch.conf để `files` đứng trước `dns`. Thêm tên in.noi-bo vào `/etc/hosts`.
+$ sudo nano /etc/resolv.conf
+$ sudo nano /etc/nsswitch.conf
+> Dòng đúng trong nsswitch.conf: hosts: files dns
+> Mỗi dòng trong /etc/hosts là địa chỉ trước, tên sau.
+! Trên nhiều máy, `/etc/resolv.conf` do NetworkManager hoặc systemd-resolved tạo ra và sẽ bị ghi đè.
+! `ping` một tên thất bại có thể do máy đích chặn ping. Hãy dùng `getent` để kiểm tra riêng phần tên.
+=chuan-bi
+ip netns add dns; ip -n dns link set lo up; ip link add lan1 type veth peer name eth0 netns dns; ip addr add 10.30.0.5/24 dev lan1; ip link set lan1 up; ip -n dns addr add 10.30.0.53/24 dev eth0; ip -n dns link set eth0 up
+cat > /run/dns.py <<'X'
+import socket,struct
+Z={b'app.noi-bo':'10.30.0.80',b'in.noi-bo':'10.30.0.11'}
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(('10.30.0.53',53))
+while 1:
+    d,a=s.recvfrom(512); i=12; n=[]
+    while d[i]: n.append(d[i+1:i+1+d[i]]); i+=d[i]+1
+    q=d[12:i+5]; t=struct.unpack('!H',d[i+1:i+3])[0]; k=b'.'.join(n).lower(); ok=k in Z; an=ok and t==1
+    s.sendto(d[:2]+struct.pack('!HHHHH',0x8580|(0 if ok else 3),1,1 if an else 0,0,0)+q+(b'\xc0\x0c'+struct.pack('!HHIH',1,1,60,4)+socket.inet_aton(Z[k]) if an else b''),a)
+X
+systemd-run -q --collect --unit=dns-gia ip netns exec dns python3 /run/dns.py; echo 'nameserver 10.30.0.2' > /etc/resolv.conf; sed -i 's/^hosts:.*/hosts:          dns/' /etc/nsswitch.conf; sed -i '/noi-bo/d' /etc/hosts; sleep 1
+=kiem resolv.conf trỏ đúng máy chủ
+[[ $(awk '$1=="nameserver"{print $2; exit}' /etc/resolv.conf) == 10.30.0.53 ]] || loi "nameserver đầu tiên chưa phải 10.30.0.53."
+=kiem Tra được app.noi-bo
+[[ $(timeout 15 getent hosts app.noi-bo) == 10.30.0.80* ]] || loi "getent hosts app.noi-bo chưa trả về 10.30.0.80."
+=kiem File hosts được ưu tiên trước DNS
+[[ $(timeout 15 getent hosts in.noi-bo) == 10.30.0.99* ]] || loi "in.noi-bo đang phân giải ra: $(timeout 15 getent hosts in.noi-bo || echo 'không có'). Kiểm tra /etc/hosts và thứ tự trong nsswitch.conf."
+=giai
+cat /etc/resolv.conf
+dig +short app.noi-bo @10.30.0.53
+echo 'nameserver 10.30.0.53' | sudo tee /etc/resolv.conf
+sudo sed -i 's/^hosts:.*/hosts:          files dns/' /etc/nsswitch.conf
+echo '10.30.0.99 in.noi-bo' | sudo tee -a /etc/hosts
+getent hosts app.noi-bo
+getent hosts in.noi-bo
+=== 110.1
+~ Bạn vừa nhận bàn giao một máy chủ từ nhà thầu cũ. Trước khi đưa vào sử dụng, bạn phải rà soát những chỗ hay bị cài cửa sau hoặc cấp quyền quá tay.
+? Nhà thầu để lại một chương trình có SUID không thuộc gói nào.
+? Tài khoản `vanhanh` chỉ được phép chạy `systemctl restart nginx` bằng sudo, không hơn.
+? Mỗi người trong nhóm `lapnghiep` không được chạy quá 50 tiến trình.
+# Tìm file SUID
+Chương trình có SUID chạy bằng quyền chủ sở hữu, thường là root. `-perm -4000` tìm mọi file có bit này. Với từng file, hỏi `dpkg -S` xem nó có thuộc gói nào không.
+$ sudo find / -xdev -perm -4000 -type f
+$ dpkg -S /usr/bin/passwd
+# Gỡ SUID
+Nếu chưa chắc file là gì, chỉ gỡ bit SUID và giữ lại file để điều tra.
+$ sudo chmod u-s /duong/dan/file
+# Giới hạn sudo
+Luôn sửa bằng `visudo`, nó kiểm tra cú pháp trước khi lưu. Đặt mỗi quy tắc trong một file ở `/etc/sudoers.d`. Ghi đường dẫn đầy đủ của lệnh cùng tham số.
+$ sudo visudo -f /etc/sudoers.d/vanhanh
+$ sudo -l -U vanhanh
+# Giới hạn tài nguyên
+`ulimit` xem và đặt giới hạn cho shell hiện tại. Giới hạn lâu dài nằm trong `/etc/security/limits.conf` và `limits.d`. `hard` là trần, `nproc` là số tiến trình, `@` đứng trước tên nhóm.
+$ ulimit -u
+$ sudo nano /etc/security/limits.d/lapnghiep.conf
+> Quy tắc sudo: vanhanh ALL=(root) /usr/bin/systemctl restart nginx
+> Dòng giới hạn: @lapnghiep hard nproc 50
+! Cho phép sudo chạy `vim`, `less`, `find` hay `tar` cũng như cho quyền root, vì các lệnh này mở được shell.
+! Sai cú pháp trong sudoers làm mọi người mất quyền sudo. Đừng sửa bằng trình soạn thảo thường.
+=chuan-bi
+cp /bin/bash /usr/lib/x11-helper; chmod 4755 /usr/lib/x11-helper; id vanhanh >/dev/null 2>&1 || useradd -m -s /bin/bash vanhanh; echo 'vanhanh ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/vanhanh; chmod 440 /etc/sudoers.d/vanhanh; getent group lapnghiep >/dev/null || groupadd lapnghiep; id tho >/dev/null 2>&1 || useradd -m -s /bin/bash -G lapnghiep tho; rm -f /etc/security/limits.d/*
+=kiem Gỡ SUID khỏi file lạ
+f=/usr/lib/x11-helper; [[ ! -u $f ]] || loi "$f vẫn còn SUID."; [[ -u /usr/bin/passwd && -u /usr/bin/sudo ]] || loi "Bạn đã gỡ nhầm SUID của chương trình hệ thống."
+=kiem sudo chỉ cho đúng 1 lệnh
+visudo -cq 2>/dev/null || loi "Cấu hình sudo có lỗi cú pháp."; o="$(sudo -l -U vanhanh)"; n=$(sed -n '/may run/,$p' <<< "$o" | tail -n +2 | grep -c .); [[ $n == 1 ]] || loi "vanhanh đang có $n quy tắc sudo."; grep -Eq 'systemctl restart nginx(\.service)?$' <<< "$o" || loi "Quy tắc hiện tại: $(tail -1 <<< "$o" | xargs)"
+=kiem Giới hạn số tiến trình của nhóm lapnghiep
+n=$(su - tho -c 'ulimit -Hu' 2>/dev/null); [[ $n == 50 ]] || loi "Tài khoản tho đăng nhập vào có giới hạn $n tiến trình."
+=giai
+sudo find / -xdev -perm -4000 -type f | while read -r f; do
+  dpkg -S "$f" >/dev/null 2>&1 || dpkg -S "${f#/usr}" >/dev/null 2>&1 || echo "Không thuộc gói nào: $f"
+done
+sudo chmod u-s /usr/lib/x11-helper
+echo 'vanhanh ALL=(root) /usr/bin/systemctl restart nginx' | sudo tee /etc/sudoers.d/vanhanh
+sudo visudo -c
+sudo -l -U vanhanh
+echo '@lapnghiep hard nproc 50' | sudo tee /etc/security/limits.d/lapnghiep.conf
+=== 110.2
+~ Tối nay bạn nâng cấp hệ thống và không muốn ai đăng nhập giữa chừng. Nhân dịp này, trưởng nhóm yêu cầu tắt dịch vụ telnet cũ và xử lý các tài khoản không có mật khẩu.
+? Telnet được mở qua `inetd`, cấu hình ở `/etc/inetd.conf`.
+? Người dùng thường bị chặn nhưng root vẫn vào được.
+# Xem dịch vụ đang nghe
+`ss -tlnp` liệt kê cổng TCP đang mở và chương trình giữ cổng. Mỗi dịch vụ không dùng tới là một lối vào thừa.
+$ sudo ss -tlnp
+$ grep -v '^#' /etc/inetd.conf
+# Tắt telnet
+Telnet gửi cả mật khẩu ở dạng đọc được. Đánh dấu `#` trước dòng telnet rồi nạp lại inetd, hoặc tắt hẳn inetd nếu không còn dịch vụ nào. Trên hệ thống dùng `xinetd`, mỗi dịch vụ có một file trong `/etc/xinetd.d`.
+$ sudo systemctl disable --now openbsd-inetd
+# Tìm tài khoản thiếu mật khẩu
+Cột thứ hai của `/etc/shadow` trống nghĩa là vào được mà không cần mật khẩu. Khóa những tài khoản đó.
+$ sudo awk -F: '$2 == "" {print $1}' /etc/shadow
+$ sudo passwd -l tai-khoan
+# Chặn đăng nhập tạm thời
+Khi có file `/etc/nologin`, PAM chỉ cho root đăng nhập và in nội dung file cho người khác. Xóa file là mở lại. Hãy ghi lý do vào đó.
+$ echo 'Ly do' | sudo tee /etc/nologin
+> Trong bài này có hai tài khoản trống mật khẩu.
+> Bấm Kiểm tra khi /etc/nologin vẫn đang còn. Trong thực tế, bạn xóa nó sau khi bảo trì xong.
+! Tạo `/etc/nologin` rồi thoát SSH thì bạn cũng không vào lại được bằng tài khoản thường.
+! TCP Wrappers (`/etc/hosts.allow`, `/etc/hosts.deny`) chỉ có tác dụng với chương trình được biên dịch kèm libwrap.
+=chuan-bi
+grep -q '^telnet' /etc/inetd.conf || echo 'telnet stream tcp nowait root /usr/sbin/tcpd /usr/sbin/telnetd' >> /etc/inetd.conf; systemctl --no-reload enable openbsd-inetd >/dev/null 2>&1; systemctl restart openbsd-inetd; for u in khach1 khach2; do id $u >/dev/null 2>&1 || useradd -m -s /bin/bash $u; passwd -d $u >/dev/null; done; rm -f /etc/nologin; id thu >/dev/null 2>&1 || useradd -m thu; cho "ss -tln | grep -q ':23 '"
+=kiem Người thường không đăng nhập được
+[[ -s /etc/nologin ]] || loi "Chưa có /etc/nologin, hoặc file chưa ghi lý do."
+=kiem Không còn dịch vụ telnet
+! ss -tln | grep -q ':23 ' || loi "Cổng 23 vẫn đang mở."; ! grep -q '^telnet' /etc/inetd.conf || [[ $(systemctl is-enabled openbsd-inetd 2>/dev/null) != enabled ]] || loi "Telnet sẽ mở lại sau khi khởi động."
+=kiem Không có tài khoản thiếu mật khẩu
+x=$(awk -F: '$2==""{print $1}' /etc/shadow | xargs); [[ -z $x ]] || loi "Còn tài khoản trống mật khẩu: $x"
+=giai
+sudo ss -tlnp
+sudo sed -i 's/^telnet/#telnet/' /etc/inetd.conf
+sudo systemctl disable --now openbsd-inetd
+for tk in $(sudo awk -F: '$2 == "" {print $1}' /etc/shadow); do
+  sudo passwd -l "$tk"
+done
+echo 'Máy chủ đang bảo trì tới 23:00, hãy quay lại sau.' | sudo tee /etc/nologin
+sudo ss -tln
+=== 110.3
+~ Bạn quản lý máy app01 từ xa và phải gõ mật khẩu hàng chục lần mỗi ngày. Trang quản trị của máy đó chỉ mở nội bộ ở cổng 8080. Cuối ngày, bạn còn phải gửi bảng lương cho kế toán mà không ai khác đọc được.
+? Máy ở xa là `app01`, tài khoản `deploy`, mật khẩu hiện tại `Lab-2026`.
+? Khóa GPG công khai của kế toán nằm ở `~/ke-toan.asc`. File cần gửi là `~/luong.csv`.
+? Trong lab này `app01` chạy ngay trên máy của bạn, cách làm giống hệt với máy thật.
+# Tạo khóa SSH
+`ed25519` là loại khóa nên dùng hiện nay. Khóa bí mật ở lại máy bạn, file `.pub` được chép đi. Ngoài thực tế hãy đặt cụm mật khẩu cho khóa. `ssh-agent` giữ khóa đã mở để bạn không phải gõ lại.
+$ ssh-keygen -t ed25519
+$ eval "$(ssh-agent)"
+$ ssh-add
+# Chép khóa sang máy ở xa
+`ssh-copy-id` thêm khóa công khai vào `~/.ssh/authorized_keys` bên kia. Lần đầu kết nối, hãy đối chiếu vân tay của máy chủ trước khi gõ yes.
+$ ssh-copy-id nguoi-dung@may-chu
+# Đường hầm
+`-L` mở một cổng trên máy bạn và chuyển tiếp qua SSH. `-N` không chạy lệnh, `-f` đưa xuống nền. Mở cổng `9090` trên máy bạn tới `127.0.0.1:8080` của app01.
+$ ssh -fN -L CONG-MAY-BAN:127.0.0.1:CONG-XA nguoi-dung@may-chu
+$ curl http://localhost:CONG-MAY-BAN
+# Mã hóa và ký bằng GPG
+Mã hóa bằng khóa công khai của người nhận, ký bằng khóa bí mật của mình. Trước hết tạo khóa của bạn và nhập khóa của kế toán. File kết quả cần tên `~/luong.csv.gpg`.
+$ gpg --quick-generate-key 'Ten <email>' future-default
+$ gpg --import khoa.asc
+$ gpg --encrypt --sign --recipient email-nguoi-nhan ten-file
+> Địa chỉ trong khóa của kế toán: ketoan@cong-ty.test. Thêm --trust-model always để gpg không hỏi về độ tin cậy.
+> Trong lab có thể để trống mật khẩu khóa: gpg --batch --passphrase '' --quick-generate-key hocvien@cong-ty.test future-default
+! Quyền của `~/.ssh` phải là 700 và `authorized_keys` là 600. Rộng hơn thì sshd từ chối dùng khóa.
+! Gửi khóa bí mật cho người khác thay vì file `.pub` là lộ khóa. Phải tạo lại khóa mới.
+=chuan-bi
+id deploy >/dev/null 2>&1 || useradd -m -s /bin/bash deploy; echo 'deploy:Lab-2026' | chpasswd; rm -rf /home/deploy/.ssh $U/.ssh $U/.gnupg; grep -q app01 /etc/hosts || echo '127.0.0.1 app01' >> /etc/hosts; systemctl start ssh
+mkdir -p /srv/qt; echo 'Trang quan tri app01' > /srv/qt/index.html; systemd-run -q --collect --unit=quan-tri python3 -m http.server 8080 -b 127.0.0.1 -d /srv/qt; printf 'an;20000000\nbinh;18000000\n' > $U/luong.csv
+mkdir -p -m 700 /root/gpg-kt; gpg --homedir /root/gpg-kt --batch --passphrase '' --quick-generate-key ketoan@cong-ty.test future-default default never 2>/dev/null; gpg --homedir /root/gpg-kt --armor --export ketoan@cong-ty.test > $U/ke-toan.asc; chown hocvien: $U/ke-toan.asc $U/luong.csv
+=kiem Đăng nhập bằng khóa ed25519
+sudo -u hocvien -i ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=10 deploy@app01 true 2>/dev/null || loi "hocvien chưa vào được deploy@app01 mà không cần mật khẩu."; grep -q ssh-ed25519 /home/deploy/.ssh/authorized_keys || loi "Khóa đang dùng không phải loại ed25519."
+=kiem Mở được đường hầm tới cổng 8080
+curl -s -m 10 localhost:9090 | grep -q 'quan tri app01' || loi "http://localhost:9090 chưa hiện trang quản trị của app01."; ss -tlnp | grep ':9090' | grep -q '"ssh"' || loi "Cổng 9090 không phải do đường hầm SSH mở."
+=kiem File được mã hóa và ký đúng
+f=$U/luong.csv.gpg; [[ -s $f ]] || loi "Chưa có ~/luong.csv.gpg."; sudo -u hocvien -i gpg --export 2>/dev/null | gpg --homedir /root/gpg-kt --import 2>/dev/null; o="$(gpg --homedir /root/gpg-kt --batch --status-fd 1 -d $f 2>/dev/null)"; grep -q 'an;20000000' <<< "$o" || loi "Kế toán không giải mã được file này."; grep -q GOODSIG <<< "$o" || loi "File chưa có chữ ký hợp lệ của bạn."
+=giai
+ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+# sshpass chỉ để tự điền mật khẩu trong lời giải, bạn có thể gõ tay
+sshpass -p Lab-2026 ssh-copy-id -o StrictHostKeyChecking=accept-new deploy@app01
+ssh deploy@app01 hostname
+ssh -fN -L 9090:127.0.0.1:8080 deploy@app01
+curl http://localhost:9090
+gpg --batch --passphrase '' --quick-generate-key hocvien@cong-ty.test future-default
+gpg --import ~/ke-toan.asc
+gpg --batch --yes --trust-model always --encrypt --sign --recipient ketoan@cong-ty.test ~/luong.csv
+ls -l ~/luong.csv.gpg
