@@ -2,6 +2,7 @@ import { Component, Fragment } from 'react';
 import hall from '../assets/phong-may-chu.webp';
 import hallNho from '../assets/phong-may-chu-nho.webp';
 import oDia from '../assets/o-dia.webp';
+import NutTaiKhoan from '../NutTaiKhoan.jsx';
 import { DE_THI } from '../data/index.js';
 import '../styles/trang-chu.css';
 
@@ -183,12 +184,7 @@ export default class TrangChu extends Component {
               <a href="#cham-bai">Cách chấm bài</a>
               <a href="#ha-tang">Hạ tầng lab</a>
             </nav>
-            <a
-              href="/lo-trinh/"
-              style={{ fontWeight: '600', minHeight: '44px', display: 'flex', alignItems: 'center' }}
-            >
-              Vào học
-            </a>
+            <NutTaiKhoan />
           </header>
           <div className="ct">
             <div>
@@ -584,6 +580,8 @@ export default class TrangChu extends Component {
             <span style={{ display: 'flex', gap: '26px' }}>
               <a href="/lo-trinh/">Lộ trình</a>
               <a href="/phong-lab/">Phòng lab</a>
+              <a href="/quyen-rieng-tu/">Quyền riêng tư</a>
+              <a href="/dieu-khoan/">Điều khoản</a>
             </span>
           </div>
         </footer>

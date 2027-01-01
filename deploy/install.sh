@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Cài website lên Ubuntu 22.04 hoặc 24.04. Toàn bộ ứng dụng nằm trong /app/linux-elearning.
 #   sudo DOMAIN=linux.tramsacgan.com EMAIL=ban@example.com bash deploy/install.sh
+# Tài khoản người học cần PostgreSQL chạy bằng Docker. Server có nhiều container PostgreSQL thì thêm DB_CONTAINER=tên.
 # Chạy lại nhiều lần được. Script không đụng tới các website khác trong Nginx.
 set -euo pipefail
 
@@ -9,6 +10,7 @@ EMAIL="${EMAIL:-}"
 APP="${APP_DIR:-/app/linux-elearning}"
 GIT_URL="${GIT_URL:-https://github.com/lehoatptit/linuxl-elearning.git}"
 CHU=hoclinux
+DB_CONTAINER="${DB_CONTAINER:-}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CU=/var/www/linux-elearning
 
@@ -27,7 +29,7 @@ for cong in 80 443; do
   dang_dung="$(ss -Hltnp "sport = :$cong" || true)"
   if [[ -n $dang_dung && $dang_dung != *'"nginx"'* ]] || { [[ -n $dang_dung ]] && ! command -v nginx >/dev/null; }; then
     echo "$dang_dung"
-    loi "Cổng $cong đang được chương trình khác dùng nên chưa cài gì. Xem mục \"Server đã có website khác\" trong README.md."
+    loi "Cổng $cong đang được chương trình khác dùng nên chưa cài gì. Xem mục \"Server đã có proxy khác\" trong README.md."
   fi
 done
 
@@ -52,9 +54,11 @@ fi
 chown -R "$CHU:$CHU" "$APP/source"
 if [[ $REPO != "$APP/source" ]]; then
   echo "Chuyển sang chạy từ $APP/source"
-  exec env DOMAIN="$DOMAIN" EMAIL="$EMAIL" APP_DIR="$APP" bash "$APP/source/deploy/install.sh"
+  exec env DOMAIN="$DOMAIN" EMAIL="$EMAIL" APP_DIR="$APP" DB_CONTAINER="$DB_CONTAINER" bash "$APP/source/deploy/install.sh"
 fi
 ln -sfn "$APP/source/deploy/hoclinux.sh" /usr/local/bin/hoclinux
+
+. "$REPO/deploy/api.sh"
 
 if [[ ! -x $APP/node/bin/node ]]; then
   buoc "Tải Node.js 22 vào $APP/node, không ảnh hưởng Node có sẵn"
@@ -68,6 +72,16 @@ if [[ ! -x $APP/node/bin/node ]]; then
   mkdir -p "$APP/node"
   tar -xJf "$tam/$tep" -C "$APP/node" --strip-components=1 --no-same-owner
   rm -rf "$tam"
+fi
+
+CERT="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
+buoc "Chuẩn bị database"
+if co_tai_khoan || [[ -n $DB_CONTAINER ]] ||
+  { command -v docker >/dev/null && docker ps --format '{{.Image}}' | grep -qE '(^|/)postgres(:|@|$)'; }; then
+  DB_CONTAINER="$DB_CONTAINER" bash "$REPO/deploy/database.sh"
+  if [[ -f $CERT ]]; then ghi_env PUBLIC_URL "https://$DOMAIN"; else ghi_env PUBLIC_URL "http://$DOMAIN"; fi
+else
+  echo "Không thấy container PostgreSQL nên chưa bật đăng nhập. Người học vẫn học được, tiến độ lưu trong trình duyệt."
 fi
 
 buoc "Build website"
@@ -86,7 +100,6 @@ ap_dung() {
   nginx -t -q
   if systemctl is-active --quiet nginx 2>/dev/null; then systemctl reload nginx; elif [[ -s /run/nginx.pid ]]; then nginx -s reload; else service nginx start; fi
 }
-CERT="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
 GIA_HAN="/etc/letsencrypt/renewal/$DOMAIN.conf"
 if [[ -f $CERT ]]; then
   # Chứng chỉ xin từ bản cài cũ: chỉ cho Certbot thư mục xác thực mới để gia hạn được.
@@ -109,6 +122,10 @@ if [[ ! -f $CERT ]]; then
     echo "Chưa có EMAIL nên website mới chạy bằng HTTP. Chạy lại với EMAIL=... để bật HTTPS."
   elif certbot certonly --webroot -w "$APP/acme" -d "$DOMAIN" -m "$EMAIL" --agree-tos --non-interactive --deploy-hook "systemctl reload nginx"; then
     ap_dung nginx-https.conf
+    if co_tai_khoan; then
+      ghi_env PUBLIC_URL "https://$DOMAIN"
+      api_chay "$(basename "$(readlink -f "$APP/current")")"
+    fi
   else
     echo "Chưa xin được chứng chỉ. Hãy kiểm tra bản ghi DNS của $DOMAIN đã trỏ về server này, rồi chạy lại script."
   fi
@@ -119,6 +136,10 @@ if [[ -f $CERT ]]; then url="https://$DOMAIN/"; cong=443; else url="http://$DOMA
 sleep 1
 curl -fsS --noproxy "$DOMAIN" --resolve "$DOMAIN:$cong:127.0.0.1" -o /dev/null "$url" ||
   loi "Nginx chưa trả về trang chủ. Xem $APP/logs/error.log, và kiểm tra Nginx có quyền đi vào $APP không."
+if co_tai_khoan; then
+  curl -fsS --noproxy "$DOMAIN" --resolve "$DOMAIN:$cong:127.0.0.1" -o /dev/null "${url}api/health" || loi "Máy chủ tài khoản chưa trả lời. Xem: sudo hoclinux logs api"
+  [[ -n $(doc_env GOOGLE_CLIENT_ID) ]] || echo "Chưa bật đăng nhập Google. Cách bật nằm trong README.md."
+fi
 echo "Xong. Website chạy tại $url"
 echo "Ứng dụng nằm ở $APP. Gõ 'sudo hoclinux' để xem các lệnh quản lý."
 if [[ -d $CU || -d /opt/linux-elearning ]]; then

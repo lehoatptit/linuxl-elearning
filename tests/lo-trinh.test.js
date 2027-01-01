@@ -12,7 +12,12 @@ test('đủ 95 bài, không trùng mã', () => {
 });
 
 test('tổng trọng số mỗi đề thi là 60', () => {
-  for (const s of CHANG.slice(1)) assert.equal(baiCua(s).reduce((a, l) => a + l.w, 0), 60, s.n);
+  for (const s of CHANG.slice(1))
+    assert.equal(
+      baiCua(s).reduce((a, l) => a + l.w, 0),
+      60,
+      s.n,
+    );
 });
 
 test('bài nào cũng có nội dung, lệnh, lab và tiêu chí chấm', () => {

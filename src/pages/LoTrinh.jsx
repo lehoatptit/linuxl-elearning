@@ -1,6 +1,8 @@
 import { Component } from 'react';
 import hall from '../assets/phong-may-chu.webp';
 import hallNho from '../assets/phong-may-chu-nho.webp';
+import { dongBo, docMay, luuTienDo } from '../api.js';
+import NutTaiKhoan from '../NutTaiKhoan.jsx';
 import { CHANG } from '../data/index.js';
 import '../styles/lo-trinh.css';
 
@@ -128,26 +130,37 @@ export default class LoTrinh extends Component {
     this.state = { done: [], goal: 'zero', pace: 5, stage: 'K', open: 'K1', q: '', f: 'all' };
   }
   componentDidMount() {
+    let lab = false;
     try {
-      const s = JSON.parse(localStorage.getItem('hoclinux-lotrinh') || 'null') || {};
-      let done = Array.isArray(s.done) ? s.done.filter((c) => BY[c]) : this.state.done;
-      if (localStorage.getItem('hoclinux-403')) {
-        done = [...new Set([...done, 'K9', '104.5'])];
-        localStorage.setItem('hoclinux-lotrinh', JSON.stringify({ ...s, done }));
-        localStorage.removeItem('hoclinux-403');
-      }
-      const goal = GOALS.some((g) => g[0] === s.goal) ? s.goal : 'zero',
-        pace = [3, 5, 10].includes(s.pace) ? s.pace : 5,
-        n = this.plan(goal, done)[0];
-      this.setState({ done, goal, pace, stage: n ? n.s : 'K', open: n ? n.c : '' });
+      lab = !!localStorage.getItem('hoclinux-403');
     } catch (e) {}
+    const moi = lab ? ['K9', '104.5'] : [];
+    const s = docMay() || {};
+    const done = [...new Set([...(Array.isArray(s.done) ? s.done : []), ...moi])];
+    this.nap({ ...s, done });
+    dongBo(moi)
+      .then((p) => {
+        // Người học đã bấm gì đó trong lúc chờ thì gộp cả hai.
+        if (p && this.daSua) this.save({ done: [...new Set([...p.done, ...this.state.done])] });
+        else if (p) this.nap(p);
+        else if (!p && lab) luuTienDo({ ...s, done });
+        if (lab) localStorage.removeItem('hoclinux-403');
+        if (p) this.setState({ dangNhap: true });
+      })
+      .catch(() => {});
+  }
+  nap(s) {
+    const done = s.done.filter((c) => BY[c]),
+      goal = GOALS.some((g) => g[0] === s.goal) ? s.goal : 'zero',
+      pace = [3, 5, 10].includes(s.pace) ? s.pace : 5,
+      n = this.plan(goal, done)[0];
+    this.setState({ done, goal, pace, stage: n ? n.s : 'K', open: n ? n.c : '' });
   }
   save(x) {
     const s = { ...this.state, ...x };
+    this.daSua = true;
     this.setState(x);
-    try {
-      localStorage.setItem('hoclinux-lotrinh', JSON.stringify({ done: s.done, goal: s.goal, pace: s.pace }));
-    } catch (e) {}
+    luuTienDo({ done: s.done, goal: s.goal, pace: s.pace });
   }
   pool(goal) {
     return goal === 'l1'
@@ -393,6 +406,7 @@ export default class LoTrinh extends Component {
               <a href="/lo-trinh/" aria-current="page" style={{ padding: '10px 0', fontWeight: '600' }}>
                 Lộ trình
               </a>
+              <NutTaiKhoan />
             </nav>
           </header>
           <div className="bc">
@@ -486,7 +500,9 @@ export default class LoTrinh extends Component {
                           cursor: 'pointer',
                         }}
                       >
-                        <span style={{ font: "500 14px 'JetBrains Mono Variable', monospace", color: '#a9b7ca' }}>
+                        <span
+                          style={{ font: "500 14px 'JetBrains Mono Variable', monospace", color: '#a9b7ca' }}
+                        >
                           {q.c}
                         </span>
                         <span>{q.t}</span>
@@ -859,7 +875,9 @@ export default class LoTrinh extends Component {
                           <circle cx="10" cy="10" r="8.5" fill={l.ck1} stroke={l.ck2} strokeWidth="1.4" />
                           <path d="M6 10.3l2.7 2.7L14 7.6" fill="none" stroke={l.ck3} strokeWidth="1.9" />
                         </svg>
-                        <span style={{ font: "500 15px 'JetBrains Mono Variable', monospace", color: '#465468' }}>
+                        <span
+                          style={{ font: "500 15px 'JetBrains Mono Variable', monospace", color: '#465468' }}
+                        >
                           {l.c}
                         </span>
                         <span>
@@ -1075,7 +1093,10 @@ export default class LoTrinh extends Component {
               <p style={{ margin: '48px 0 0', fontSize: '14px', color: '#465468' }}>
                 Mã bài và trọng số theo mục tiêu thi LPIC-1 bản 5.0 và LPIC-2 bản 4.5 do Linux Professional
                 Institute công bố. Website không liên kết với tổ chức này. Tên bài, lab và thời lượng do Học
-                Linux biên soạn, thời lượng là ước tính. Tiến độ được lưu trong trình duyệt của bạn.
+                Linux biên soạn, thời lượng là ước tính.{' '}
+                {this.state.dangNhap
+                  ? 'Tiến độ được lưu trong tài khoản của bạn.'
+                  : 'Tiến độ được lưu trong trình duyệt này. Đăng nhập để học tiếp trên máy khác.'}
               </p>
             </div>
           </main>

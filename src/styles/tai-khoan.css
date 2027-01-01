@@ -1,0 +1,243 @@
+body {
+  margin: 0;
+  background: #05080d;
+}
+.tk {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 55fr 45fr;
+  background: #05080d;
+  color: #eef3fa;
+  font:
+    16px/1.55 Archivo Variable,
+    system-ui,
+    sans-serif;
+}
+.tk * {
+  box-sizing: border-box;
+}
+.tk a:focus-visible,
+.tk button:focus-visible,
+.tk input:focus-visible,
+.tk summary:focus-visible {
+  outline: 2px solid #8db4ff;
+  outline-offset: 2px;
+}
+.tk-anh {
+  position: relative;
+}
+.tk-anh img {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100vh;
+  object-fit: cover;
+}
+.tk-anh::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 60%, #05080d);
+}
+.tk-chinh {
+  padding: 28px clamp(20px, 5vw, 80px) 56px;
+  display: flex;
+  flex-direction: column;
+}
+.tk-logo {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 19px;
+  color: inherit;
+  text-decoration: none;
+}
+.tk-noi-dung {
+  width: 100%;
+  max-width: 440px;
+  margin: auto 0;
+  padding-top: 40px;
+}
+.tk h1 {
+  margin: 0 0 28px;
+  font-size: clamp(34px, 3.6vw, 52px);
+  line-height: 1.12;
+  font-weight: 600;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.tk h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.tk form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.tk-o {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-weight: 500;
+}
+.tk-o input {
+  height: 50px;
+  padding: 0 14px;
+  border: 1px solid #5a6b87;
+  border-radius: 4px;
+  background: #0b111a;
+  color: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+.tk-o small {
+  font-size: 14px;
+  font-weight: 400;
+  color: #a9b7ca;
+}
+.tk-nut,
+.tk-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.tk-nut {
+  background: #2460f0;
+  color: #fff;
+}
+.tk-nut:hover {
+  background: #3b73ff;
+}
+.tk-nut:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.tk-nut.phu {
+  background: transparent;
+  border-color: #5a6b87;
+}
+.tk-nut.phu:hover {
+  background: #1b273a;
+}
+.tk-nut.nguy {
+  background: #b3261e;
+}
+.tk-nut.nguy:hover {
+  background: #cf3228;
+}
+.tk-google {
+  background: #fff;
+  color: #1f1f1f;
+}
+.tk-google:hover {
+  background: #e6ecf5;
+}
+.tk-hoac {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0;
+  font-size: 15px;
+  color: #a9b7ca;
+}
+.tk-hoac::before,
+.tk-hoac::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #243044;
+}
+.tk-phu {
+  margin: 22px 0 0;
+  color: #a9b7ca;
+}
+.tk-phu a {
+  color: #8db4ff;
+}
+.tk-loi,
+.tk-xong {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: #3a1512;
+  color: #ffc9c1;
+}
+.tk-xong {
+  background: #0d3021;
+  color: #a9ecc9;
+}
+.tk-tt {
+  margin: 0 0 24px;
+}
+.tk-tt div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 20px;
+  padding: 13px 0;
+  border-top: 1px solid #243044;
+}
+.tk-tt dt {
+  color: #a9b7ca;
+}
+.tk-tt dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.tk-hang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 44px;
+}
+.tk details {
+  margin-top: 36px;
+  border-top: 1px solid #243044;
+}
+.tk summary {
+  padding: 16px 0;
+  cursor: pointer;
+  color: #cbd6e6;
+}
+.tk details p {
+  margin: 0;
+  color: #a9b7ca;
+}
+@media (max-width: 900px) {
+  .tk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 150px 1fr;
+  }
+  .tk-anh img {
+    position: static;
+    height: 150px;
+  }
+  .tk-anh::after {
+    background: linear-gradient(transparent, #05080d);
+  }
+  .tk-chinh {
+    padding-top: 12px;
+  }
+  .tk-noi-dung {
+    margin: 0;
+    padding-top: 28px;
+  }
+}

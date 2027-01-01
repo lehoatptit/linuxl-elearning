@@ -1,0 +1,12 @@
+.nut-tk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nut-tk span {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

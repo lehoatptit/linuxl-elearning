@@ -380,7 +380,10 @@ export default class PhongLab extends Component {
               web01, Debian 12
             </span>
           </h1>
-          <span style={{ font: "500 16px 'JetBrains Mono Variable', monospace" }} aria-label="Thời gian còn lại">
+          <span
+            style={{ font: "500 16px 'JetBrains Mono Variable', monospace" }}
+            aria-label="Thời gian còn lại"
+          >
             {v.clock}
           </span>
           <button

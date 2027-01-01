@@ -8,6 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 APP="$(dirname "$REPO")"
 CHU=hoclinux
+. "$REPO/deploy/api.sh"
 lam() { runuser -u "$CHU" -- env HOME="$APP/cache" PATH="$APP/node/bin:$PATH" "$@"; }
 
 [[ -x $APP/node/bin/node ]] || { echo "Chưa có Node.js trong $APP/node. Hãy chạy deploy/install.sh trước."; exit 1; }
@@ -21,12 +22,25 @@ chay() {
   if [[ ${1:-} != --khong-pull ]]; then lam git pull --ff-only; fi
   lam npm ci --no-audit --no-fund
   lam npm run build
+  lam npm ci --omit=dev --no-audit --no-fund --prefix server
 
-  local ban
+  local ban cu=""
   ban="$APP/releases/$(date +%Y%m%d-%H%M%S)"
-  cp -r dist "$ban"
+  mkdir -p "$ban/src/data"
+  cp -r dist "$ban/web"
+  cp -r server "$ban/server"
+  cp src/data/lo-trinh.json "$ban/src/data/"
   chown -R root:root "$ban"
   chmod -R u=rwX,go=rX "$ban"
+  if co_tai_khoan; then
+    [[ ! -d $APP/current/server ]] || cu="$(basename "$(readlink -f "$APP/current")")"
+    if ! api_chay "$(basename "$ban")"; then
+      rm -rf -- "$ban"
+      if [[ -n $cu ]]; then echo "Quay lại bản $cu."; api_chay "$cu" || true; fi
+      echo "$(date '+%F %T') cập nhật thất bại, website giữ nguyên bản cũ"
+      exit 1
+    fi
+  fi
   # Đổi liên kết trong một bước để khách không gặp trang dở dang.
   ln -sfn "$ban" "$APP/current.moi"
   mv -T "$APP/current.moi" "$APP/current"

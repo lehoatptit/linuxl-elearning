@@ -1,0 +1,12 @@
+{
+  "name": "linux-elearning-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

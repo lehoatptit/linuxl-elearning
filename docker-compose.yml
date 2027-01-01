@@ -1,12 +1,30 @@
+# Máy chủ tài khoản. Nên chạy qua: sudo hoclinux restart. Các biến được đặt trong deploy/api.sh.
+name: hoclinux
 services:
-  web:
-    build: .
-    image: linux-elearning
+  api:
+    image: node:22-alpine
+    container_name: hoclinux-api
+    command: ["node", "/srv/server/index.js"]
     restart: unless-stopped
-    # Chỉ mở trong máy. Nginx hoặc Traefik có sẵn sẽ chuyển tên miền vào cổng này.
-    ports:
-      - "127.0.0.1:${PORT:-8188}:80"
-    # Logs của Nginx nằm ở /app/linux-elearning/logs khi mã nguồn ở /app/linux-elearning/source.
+    user: "${API_USER}"
+    env_file: ["${APP}/config/app.env"]
+    environment:
+      LOG_FILE: /logs/api.log
+    # Chỉ mở trong máy, Nginx chuyển /api/ vào đây.
+    ports: ["127.0.0.1:8189:8189"]
     volumes:
-      - "${LOG_DIR:-../logs}:/var/log/nginx"
-    mem_limit: 128m
+      - "${BAN}:/srv:ro"
+      - "${APP}/logs/api.log:/logs/api.log"
+    networks: [default, db]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+networks:
+  # Mạng Docker của container PostgreSQL có sẵn.
+  db:
+    external: true
+    name: "${DB_NETWORK}"
