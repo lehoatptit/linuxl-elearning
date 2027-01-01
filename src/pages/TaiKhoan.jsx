@@ -94,8 +94,26 @@ export function VaoTaiKhoan({ dangKy }) {
   const kem = NEXT === '/lo-trinh/' ? '' : '?next=' + encodeURIComponent(NEXT);
   return (
     <Khung tieuDe={dangKy ? 'Tạo tài khoản' : 'Đăng nhập'}>
+      <form onSubmit={gui}>
+        <ThongBao loi={tt.loi || (!tt.dang && LOI_GOOGLE[thamSo.get('loi')])} />
+        {dangKy && <O nhan="Tên của bạn" name="name" autoComplete="name" maxLength={80} />}
+        <O nhan="Email" name="email" type="email" autoComplete="email" />
+        <O
+          nhan="Mật khẩu"
+          name="password"
+          type="password"
+          autoComplete={dangKy ? 'new-password' : 'current-password'}
+          minLength={dangKy ? 10 : undefined}
+          maxLength={200}
+          goiY={dangKy ? 'Ít nhất 10 ký tự.' : undefined}
+        />
+        <button className="tk-nut" disabled={tt.dang}>
+          {tt.dang ? 'Đang gửi...' : dangKy ? 'Tạo tài khoản' : 'Đăng nhập'}
+        </button>
+      </form>
       {google && (
         <>
+          <div className="tk-hoac">hoặc</div>
           <a className="tk-google" href={'/api/auth/google?next=' + encodeURIComponent(NEXT)}>
             <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
               <path
@@ -117,26 +135,8 @@ export function VaoTaiKhoan({ dangKy }) {
             </svg>
             Tiếp tục với Google
           </a>
-          <div className="tk-hoac">hoặc dùng email</div>
         </>
       )}
-      <form onSubmit={gui}>
-        <ThongBao loi={tt.loi || (!tt.dang && LOI_GOOGLE[thamSo.get('loi')])} />
-        {dangKy && <O nhan="Tên của bạn" name="name" autoComplete="name" maxLength={80} />}
-        <O nhan="Email" name="email" type="email" autoComplete="email" />
-        <O
-          nhan="Mật khẩu"
-          name="password"
-          type="password"
-          autoComplete={dangKy ? 'new-password' : 'current-password'}
-          minLength={dangKy ? 10 : undefined}
-          maxLength={200}
-          goiY={dangKy ? 'Ít nhất 10 ký tự.' : undefined}
-        />
-        <button className="tk-nut" disabled={tt.dang}>
-          {tt.dang ? 'Đang gửi...' : dangKy ? 'Tạo tài khoản' : 'Đăng nhập'}
-        </button>
-      </form>
       <p className="tk-phu">
         {dangKy ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
         <a href={(dangKy ? '/dang-nhap/' : '/dang-ky/') + kem}>{dangKy ? 'Đăng nhập' : 'Tạo tài khoản'}</a>
