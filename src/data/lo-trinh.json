@@ -1,0 +1,1204 @@
+[
+  {
+    "id": "K",
+    "n": "Khởi động",
+    "d": "12 bài ngắn cho người chưa từng gõ lệnh",
+    "e": "",
+    "topics": [
+      {
+        "id": "",
+        "n": "Làm quen",
+        "ls": [
+          {
+            "c": "K1",
+            "t": "Bạn đang ở đâu?",
+            "w": 0,
+            "e": "S",
+            "k": ["Cây thư mục và đường dẫn", "Đường dẫn tuyệt đối và tương đối", "Thư mục nhà"],
+            "m": ["pwd", "ls", "cd"],
+            "lt": "Tìm đường về thư mục dự án",
+            "ck": ["Đứng đúng trong /srv/du-an", "Tạo được file da-den.txt tại đó"]
+          },
+          {
+            "c": "K2",
+            "t": "Dọn thư mục bừa bộn",
+            "w": 0,
+            "e": "S",
+            "k": ["Tạo, chép, chuyển và xóa file", "Ký tự đại diện *", "Xóa an toàn"],
+            "m": ["mkdir", "cp", "mv", "rm"],
+            "lt": "Sắp xếp thư mục Tải xuống",
+            "ck": [
+              "Ảnh nằm trong thư mục anh",
+              "Tài liệu nằm trong thư mục tai-lieu",
+              "File rác .tmp đã bị xóa"
+            ]
+          },
+          {
+            "c": "K3",
+            "t": "Đọc file dài",
+            "w": 0,
+            "e": "S",
+            "k": ["Xem từng trang", "Xem đầu và cuối file", "Theo dõi file đang ghi"],
+            "m": ["less", "head", "tail"],
+            "lt": "Tìm dòng lỗi cuối cùng của ứng dụng",
+            "ck": ["Chép đúng 20 dòng cuối ra loi.txt", "Ghi được giờ xảy ra lỗi"]
+          },
+          {
+            "c": "K4",
+            "t": "Sửa file cấu hình",
+            "w": 0,
+            "e": "S",
+            "k": ["Mở, sửa và lưu file", "Sao lưu trước khi sửa"],
+            "m": ["nano", "vim", "cp"],
+            "lt": "Đổi cổng của ứng dụng",
+            "ck": ["Cổng trong app.conf là 8080", "Có bản sao app.conf.bak"]
+          }
+        ]
+      },
+      {
+        "id": "",
+        "n": "Công cụ hằng ngày",
+        "ls": [
+          {
+            "c": "K5",
+            "t": "Tìm file bị thất lạc",
+            "w": 0,
+            "e": "S",
+            "k": ["Tìm theo tên", "Tìm theo kích thước và ngày"],
+            "m": ["find"],
+            "lt": "Tìm bản báo cáo bị mất",
+            "ck": ["Chép được báo cáo về thư mục nhà", "Liệt kê các file lớn hơn 50 MB"]
+          },
+          {
+            "c": "K6",
+            "t": "Tìm lỗi trong log",
+            "w": 0,
+            "e": "S",
+            "k": ["Lọc dòng bằng grep", "Nối lệnh bằng ống dẫn"],
+            "m": ["grep", "wc"],
+            "lt": "Đếm lỗi trong ngày",
+            "ck": ["Lọc đúng các dòng ERROR", "Ghi đúng số lỗi vào ket-qua.txt"]
+          },
+          {
+            "c": "K7",
+            "t": "Đếm IP truy cập nhiều nhất",
+            "w": 0,
+            "e": "S",
+            "k": ["Tách cột", "Sắp xếp và đếm trùng"],
+            "m": ["cut", "sort", "uniq", "awk"],
+            "lt": "Tìm IP gọi website nhiều nhất",
+            "ck": ["Danh sách 5 IP đứng đầu", "Thứ tự giảm dần theo số lượt"]
+          },
+          {
+            "c": "K8",
+            "t": "Nén và sao lưu",
+            "w": 0,
+            "e": "S",
+            "k": ["Gói và nén thư mục", "Giải nén ra nơi khác"],
+            "m": ["tar", "gzip"],
+            "lt": "Sao lưu rồi khôi phục website",
+            "ck": ["File nén mở được", "Bản khôi phục giống hệt bản gốc"]
+          }
+        ]
+      },
+      {
+        "id": "",
+        "n": "Quản trị cơ bản",
+        "ls": [
+          {
+            "c": "K9",
+            "t": "Website báo lỗi 403",
+            "w": 0,
+            "e": "S",
+            "k": ["Đọc quyền r, w, x", "Chủ sở hữu và nhóm", "Quyền x trên thư mục"],
+            "m": ["ls", "chmod", "chown"],
+            "lt": "Website báo lỗi 403",
+            "ck": [
+              "www-data đọc được index.html",
+              "www-data vào được thư mục images",
+              "Người dùng khác không ghi được vào /srv/web"
+            ]
+          },
+          {
+            "c": "K10",
+            "t": "Thêm người vào nhóm",
+            "w": 0,
+            "e": "S",
+            "k": ["Người dùng và nhóm", "Quyền sudo"],
+            "m": ["useradd", "usermod", "id"],
+            "lt": "Cấp quyền cho đồng nghiệp mới",
+            "ck": ["Tài khoản lan đã có", "lan thuộc nhóm dev", "Nhóm dev ghi được vào /srv/code"]
+          },
+          {
+            "c": "K11",
+            "t": "Tiến trình chiếm CPU",
+            "w": 0,
+            "e": "S",
+            "k": ["Xem tiến trình", "Dừng nhẹ nhàng và buộc dừng"],
+            "m": ["ps", "top", "kill"],
+            "lt": "Dừng script chạy loạn",
+            "ck": ["Tiến trình ngốn CPU đã dừng", "Website vẫn chạy"]
+          },
+          {
+            "c": "K12",
+            "t": "Viết script sao lưu",
+            "w": 0,
+            "e": "S",
+            "k": ["Biến và điều kiện", "Mã thoát của lệnh"],
+            "m": ["bash", "test"],
+            "lt": "Script sao lưu đầu tiên",
+            "ck": ["Script tạo file nén có ngày trong tên", "Báo lỗi khi thư mục nguồn không tồn tại"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "101",
+    "n": "LPIC-1, đề 101",
+    "d": "Kiến trúc hệ thống, cài đặt, dòng lệnh và hệ thống file",
+    "e": "101-500",
+    "topics": [
+      {
+        "id": "101",
+        "n": "Kiến trúc hệ thống",
+        "ls": [
+          {
+            "c": "101.1",
+            "t": "Xem và cấu hình phần cứng",
+            "w": 2,
+            "e": "V",
+            "k": [
+              "Thông tin trong /proc, /sys và /dev",
+              "Nạp và gỡ module kernel",
+              "Thiết bị PCI, USB và ổ đĩa"
+            ],
+            "m": ["lspci", "lsusb", "lsmod", "modprobe"],
+            "lt": "Card mạng không hoạt động",
+            "ck": [
+              "Xác định đúng thiết bị và module",
+              "Module đã được nạp",
+              "Module tự nạp sau khi khởi động lại"
+            ]
+          },
+          {
+            "c": "101.2",
+            "t": "Quá trình khởi động",
+            "w": 3,
+            "e": "V",
+            "k": ["BIOS và UEFI", "Bootloader, kernel, initramfs, init", "Đọc log khởi động"],
+            "m": ["dmesg", "journalctl"],
+            "lt": "Máy khởi động chậm bất thường",
+            "ck": ["Tìm ra dịch vụ gây chậm", "Thêm tham số kernel tạm thời", "Ghi lại lỗi từ log khởi động"]
+          },
+          {
+            "c": "101.3",
+            "t": "Đổi target, tắt và khởi động lại",
+            "w": 3,
+            "e": "V",
+            "k": ["Runlevel và systemd target", "Chế độ cứu hộ", "Báo trước cho người dùng"],
+            "m": ["systemctl", "shutdown", "wall"],
+            "lt": "Chuyển máy chủ sang chế độ không đồ họa",
+            "ck": ["Target mặc định là multi-user", "Lịch tắt máy có thông báo", "Hủy được lịch đã đặt"]
+          }
+        ]
+      },
+      {
+        "id": "102",
+        "n": "Cài đặt Linux và quản lý gói",
+        "ls": [
+          {
+            "c": "102.1",
+            "t": "Thiết kế bố cục ổ đĩa",
+            "w": 2,
+            "e": "Q",
+            "k": ["Tách /var, /home và /boot", "Phân vùng EFI và swap", "Khi nào cần LVM"],
+            "m": ["lsblk", "df", "free"],
+            "lt": "Lên phương án ổ đĩa cho máy chủ web",
+            "ck": ["Có phân vùng EFI", "/var được tách riêng", "Dung lượng swap có lý do hợp lý"]
+          },
+          {
+            "c": "102.2",
+            "t": "Cài trình khởi động GRUB",
+            "w": 2,
+            "e": "V",
+            "k": ["GRUB 2 và GRUB Legacy", "Sửa /etc/default/grub", "Sao lưu cách khởi động"],
+            "m": ["grub-install", "grub-mkconfig"],
+            "lt": "Đổi thời gian chờ của menu GRUB",
+            "ck": ["Menu chờ 3 giây", "Cấu hình đã được tạo lại", "Máy khởi động bình thường"]
+          },
+          {
+            "c": "102.3",
+            "t": "Quản lý thư viện dùng chung",
+            "w": 1,
+            "e": "S",
+            "k": ["Thư viện động và tĩnh", "Nơi hệ thống tìm thư viện"],
+            "m": ["ldd", "ldconfig"],
+            "lt": "Ứng dụng báo thiếu file .so",
+            "ck": ["Tìm đúng thư viện bị thiếu", "Thêm đường dẫn vào ld.so.conf.d", "Ứng dụng chạy được"]
+          },
+          {
+            "c": "102.4",
+            "t": "Quản lý gói trên Debian",
+            "w": 3,
+            "e": "S",
+            "k": ["Cài, nâng cấp và gỡ gói", "Kho phần mềm", "Tra gói chứa một file"],
+            "m": ["dpkg", "apt-get", "apt-cache"],
+            "lt": "Sửa gói cài dở dang",
+            "ck": ["Không còn gói lỗi", "Cài được tree từ kho nội bộ", "Chỉ ra gói sở hữu /bin/ls"]
+          },
+          {
+            "c": "102.5",
+            "t": "Quản lý gói RPM và YUM",
+            "w": 3,
+            "e": "S",
+            "k": ["Cài và truy vấn gói RPM", "Kho YUM và Zypper", "Kiểm tra gói bị thay đổi"],
+            "m": ["rpm", "yum", "rpm2cpio"],
+            "lt": "Kiểm tra file hệ thống bị sửa",
+            "ck": ["Tìm đúng file đã bị sửa", "Cài lại gói gốc", "Thêm được kho nội bộ"]
+          },
+          {
+            "c": "102.6",
+            "t": "Linux chạy trong máy ảo",
+            "w": 1,
+            "e": "V",
+            "k": ["Máy ảo và container", "Driver cho máy khách", "cloud-init và khóa SSH riêng"],
+            "m": ["cloud-init", "systemd-detect-virt"],
+            "lt": "Nhân bản máy ảo đúng cách",
+            "ck": [
+              "Hai máy có machine-id khác nhau",
+              "Khóa SSH máy chủ được tạo mới",
+              "Tên máy đặt bằng cloud-init"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "103",
+        "n": "Lệnh GNU và Unix",
+        "ls": [
+          {
+            "c": "103.1",
+            "t": "Làm việc trên dòng lệnh",
+            "w": 4,
+            "e": "S",
+            "k": ["Biến môi trường và biến shell", "Trích dẫn trong lệnh", "Lịch sử lệnh và trợ giúp"],
+            "m": ["env", "export", "type", "history", "man"],
+            "lt": "Lệnh đúng nhưng chạy sai chương trình",
+            "ck": [
+              "Tìm ra bản lệnh đang được gọi",
+              "PATH ưu tiên đúng thư mục",
+              "Biến APP_ENV có trong tiến trình con"
+            ]
+          },
+          {
+            "c": "103.2",
+            "t": "Xử lý văn bản bằng bộ lọc",
+            "w": 2,
+            "e": "S",
+            "k": ["Cắt, sắp xếp và đếm", "Thay thế bằng sed", "Mã băm để kiểm tra file"],
+            "m": ["cut", "sort", "uniq", "sed", "tr", "sha256sum"],
+            "lt": "Làm sạch danh sách khách hàng",
+            "ck": ["Không còn dòng trùng", "Email viết thường hết", "Mã băm khớp file mẫu"]
+          },
+          {
+            "c": "103.3",
+            "t": "Quản lý file cơ bản",
+            "w": 4,
+            "e": "S",
+            "k": ["Chép, chuyển và xóa đệ quy", "Tìm rồi xử lý bằng find", "Lưu trữ và nén"],
+            "m": ["find", "tar", "cpio", "dd", "xz"],
+            "lt": "Dọn log cũ, giữ bản nén",
+            "ck": ["Log cũ hơn 7 ngày đã nén bằng xz", "Bản gốc đã xóa", "File nén mở được"]
+          },
+          {
+            "c": "103.4",
+            "t": "Luồng, ống dẫn và chuyển hướng",
+            "w": 4,
+            "e": "S",
+            "k": ["stdin, stdout và stderr", "Ghi đè và ghi nối", "Biến kết quả thành tham số"],
+            "m": ["tee", "xargs"],
+            "lt": "Tách kết quả và lỗi ra hai file",
+            "ck": ["stdout nằm trong ok.log", "stderr nằm trong loi.log", "Vừa hiện màn hình vừa ghi file"]
+          },
+          {
+            "c": "103.5",
+            "t": "Tạo, theo dõi và dừng tiến trình",
+            "w": 4,
+            "e": "S",
+            "k": ["Chạy nền và chạy trước", "Các tín hiệu", "Giữ phiên khi mất kết nối"],
+            "m": ["jobs", "bg", "fg", "nohup", "pkill", "tmux"],
+            "lt": "Giữ tác vụ chạy sau khi thoát",
+            "ck": [
+              "Tác vụ sống sau khi đăng xuất",
+              "Dừng bằng SIGTERM, không dùng SIGKILL",
+              "Có phiên tmux tên deploy"
+            ]
+          },
+          {
+            "c": "103.6",
+            "t": "Độ ưu tiên của tiến trình",
+            "w": 2,
+            "e": "S",
+            "k": ["Giá trị nice", "Đổi ưu tiên khi đang chạy"],
+            "m": ["nice", "renice", "ps"],
+            "lt": "Sao lưu không làm chậm website",
+            "ck": ["Sao lưu chạy với nice 15", "Đổi được ưu tiên tiến trình đang chạy"]
+          },
+          {
+            "c": "103.7",
+            "t": "Tìm kiếm bằng biểu thức chính quy",
+            "w": 3,
+            "e": "S",
+            "k": ["Regex cơ bản và mở rộng", "Neo, lớp ký tự và lượng từ"],
+            "m": ["grep", "egrep", "fgrep", "sed"],
+            "lt": "Lọc địa chỉ IP và email từ log",
+            "ck": ["Lọc đúng mọi IPv4", "Không bắt nhầm số phiên bản", "Che được email bằng sed"]
+          },
+          {
+            "c": "103.8",
+            "t": "Sửa file bằng vi",
+            "w": 3,
+            "e": "S",
+            "k": ["Các chế độ của vi", "Di chuyển, chép và dán", "Tìm và thay thế"],
+            "m": ["vi", "vimtutor"],
+            "lt": "Sửa cấu hình 300 dòng chỉ bằng vi",
+            "ck": ["Thay hết tên miền cũ", "Xóa khối cấu hình thừa", "EDITOR mặc định là vi"]
+          }
+        ]
+      },
+      {
+        "id": "104",
+        "n": "Thiết bị và hệ thống file",
+        "ls": [
+          {
+            "c": "104.1",
+            "t": "Tạo phân vùng và hệ thống file",
+            "w": 2,
+            "e": "V",
+            "k": ["MBR và GPT", "ext4, XFS, VFAT và Btrfs", "Tạo swap"],
+            "m": ["fdisk", "gdisk", "mkfs", "mkswap"],
+            "lt": "Chuẩn bị ổ đĩa mới",
+            "ck": ["Ổ có bảng GPT", "Có một phân vùng ext4 và một XFS", "Swap đã tạo"]
+          },
+          {
+            "c": "104.2",
+            "t": "Giữ hệ thống file khỏe mạnh",
+            "w": 2,
+            "e": "S",
+            "k": ["Dung lượng và inode", "Kiểm tra và sửa lỗi", "Chỉnh tham số ext4"],
+            "m": ["df", "du", "e2fsck", "tune2fs"],
+            "lt": "Ổ báo đầy dù còn dung lượng",
+            "ck": ["Tìm ra nguyên nhân hết inode", "Sửa được file ảnh ổ đĩa bị lỗi", "Đặt nhãn cho ổ"]
+          },
+          {
+            "c": "104.3",
+            "t": "Gắn và tháo ổ đĩa",
+            "w": 3,
+            "e": "V",
+            "k": ["Gắn thủ công và tự động", "UUID và nhãn", "Tùy chọn gắn"],
+            "m": ["mount", "umount", "blkid", "lsblk"],
+            "lt": "Ổ dữ liệu mất sau khi khởi động lại",
+            "ck": ["fstab dùng UUID", "Ổ tự gắn vào /data", "mount -a không báo lỗi"]
+          },
+          {
+            "c": "104.5",
+            "t": "Quyền và chủ sở hữu file",
+            "w": 3,
+            "e": "S",
+            "k": ["Quyền số và quyền chữ", "SUID, SGID và sticky bit", "umask"],
+            "m": ["chmod", "chown", "chgrp", "umask"],
+            "lt": "Website báo lỗi 403",
+            "ck": [
+              "www-data đọc được index.html",
+              "www-data vào được thư mục images",
+              "Người dùng khác không ghi được vào /srv/web"
+            ]
+          },
+          {
+            "c": "104.6",
+            "t": "Liên kết cứng và liên kết mềm",
+            "w": 2,
+            "e": "S",
+            "k": ["Inode và liên kết cứng", "Liên kết mềm bị hỏng"],
+            "m": ["ln", "ls", "readlink"],
+            "lt": "Chuyển phiên bản bằng một liên kết",
+            "ck": ["current trỏ tới bản mới", "Không còn liên kết hỏng", "Hai file chung một inode"]
+          },
+          {
+            "c": "104.7",
+            "t": "Tìm file và đặt đúng chỗ",
+            "w": 2,
+            "e": "S",
+            "k": ["Chuẩn FHS", "Tìm nhanh bằng chỉ mục"],
+            "m": ["locate", "updatedb", "whereis", "which"],
+            "lt": "Đưa file về đúng thư mục chuẩn",
+            "ck": ["Cấu hình nằm trong /etc", "Log nằm trong /var/log", "Script nằm trong /usr/local/bin"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "102",
+    "n": "LPIC-1, đề 102",
+    "d": "Shell, người dùng, dịch vụ, mạng và bảo mật cơ bản",
+    "e": "102-500",
+    "topics": [
+      {
+        "id": "105",
+        "n": "Shell và script",
+        "ls": [
+          {
+            "c": "105.1",
+            "t": "Tùy biến môi trường shell",
+            "w": 4,
+            "e": "S",
+            "k": ["File khởi động của bash", "Bí danh và hàm", "Thiết lập cho mọi người dùng"],
+            "m": ["alias", "source", "set"],
+            "lt": "Chuẩn hóa shell cho cả đội",
+            "ck": [
+              "Bí danh ll có ở mọi tài khoản",
+              "Hàm mkcd chạy được",
+              "Thiết lập còn sau khi đăng nhập lại"
+            ]
+          },
+          {
+            "c": "105.2",
+            "t": "Viết script đơn giản",
+            "w": 4,
+            "e": "S",
+            "k": ["Vòng lặp và điều kiện", "Mã thoát", "Đọc dữ liệu nhập"],
+            "m": ["for", "while", "test", "read", "seq"],
+            "lt": "Script kiểm tra dung lượng ổ",
+            "ck": ["Cảnh báo khi vượt ngưỡng", "Trả mã thoát khác 0 khi lỗi", "Nhận ngưỡng qua tham số"]
+          }
+        ]
+      },
+      {
+        "id": "106",
+        "n": "Giao diện đồ họa",
+        "ls": [
+          {
+            "c": "106.1",
+            "t": "Cài và cấu hình X11",
+            "w": 2,
+            "e": "Q",
+            "k": ["Kiến trúc X và biến DISPLAY", "Quyền truy cập màn hình", "Khái niệm Wayland"],
+            "m": ["xhost", "xauth"],
+            "lt": "Chẩn đoán lỗi không mở được màn hình",
+            "ck": ["Chọn đúng nguyên nhân", "Nêu đúng giá trị DISPLAY", "Giải thích rủi ro của xhost +"]
+          },
+          {
+            "c": "106.2",
+            "t": "Các môi trường desktop",
+            "w": 1,
+            "e": "Q",
+            "k": ["GNOME, KDE và Xfce", "Truy cập từ xa: VNC, RDP, Spice"],
+            "m": ["vncserver"],
+            "lt": "Chọn cách điều khiển máy từ xa",
+            "ck": ["Chọn đúng giao thức cho 3 tình huống", "Nêu cách bảo vệ kết nối"]
+          },
+          {
+            "c": "106.3",
+            "t": "Trợ năng",
+            "w": 1,
+            "e": "Q",
+            "k": ["Trình đọc màn hình và kính lúp", "Phím dính và phím chậm", "Giao diện tương phản cao"],
+            "m": ["orca"],
+            "lt": "Cấu hình máy cho người khiếm thị",
+            "ck": ["Chọn đúng công cụ cho 4 nhu cầu"]
+          }
+        ]
+      },
+      {
+        "id": "107",
+        "n": "Công việc quản trị",
+        "ls": [
+          {
+            "c": "107.1",
+            "t": "Quản lý người dùng và nhóm",
+            "w": 5,
+            "e": "S",
+            "k": ["passwd, shadow và group", "Thời hạn mật khẩu", "Thư mục mẫu /etc/skel"],
+            "m": ["useradd", "usermod", "chage", "getent"],
+            "lt": "Đón 5 nhân viên mới, khóa 1 người nghỉ",
+            "ck": [
+              "5 tài khoản đúng nhóm",
+              "Mật khẩu hết hạn sau 90 ngày",
+              "Tài khoản cũ bị khóa, dữ liệu còn nguyên"
+            ]
+          },
+          {
+            "c": "107.2",
+            "t": "Lên lịch công việc",
+            "w": 4,
+            "e": "S",
+            "k": ["Cú pháp cron", "Chạy một lần với at", "systemd timer"],
+            "m": ["crontab", "at", "atq"],
+            "lt": "Tự sao lưu lúc 2 giờ sáng",
+            "ck": ["Dòng cron đúng giờ", "Kết quả ghi vào log", "Chỉ admin được dùng cron"]
+          },
+          {
+            "c": "107.3",
+            "t": "Ngôn ngữ và múi giờ",
+            "w": 3,
+            "e": "S",
+            "k": ["Biến LANG và LC", "Múi giờ", "Chuyển bảng mã"],
+            "m": ["locale", "iconv", "tzselect"],
+            "lt": "File tiếng Việt hiện sai dấu",
+            "ck": ["File đã chuyển sang UTF-8", "Múi giờ là Asia/Ho_Chi_Minh", "Script chạy với LANG=C"]
+          }
+        ]
+      },
+      {
+        "id": "108",
+        "n": "Dịch vụ hệ thống thiết yếu",
+        "ls": [
+          {
+            "c": "108.1",
+            "t": "Giữ đúng giờ hệ thống",
+            "w": 3,
+            "e": "V",
+            "k": ["Đồng hồ phần cứng và hệ thống", "NTP và chrony"],
+            "m": ["timedatectl", "chronyc", "hwclock"],
+            "lt": "Máy chủ lệch giờ 7 phút",
+            "ck": ["chrony đồng bộ với máy nội bộ", "Đồng hồ phần cứng đã cập nhật", "Độ lệch dưới 1 giây"]
+          },
+          {
+            "c": "108.2",
+            "t": "Ghi log hệ thống",
+            "w": 4,
+            "e": "S",
+            "k": ["Nguồn và mức log trong rsyslog", "Xoay vòng log", "journald"],
+            "m": ["logger", "journalctl", "logrotate"],
+            "lt": "Tách log ứng dụng và xoay vòng",
+            "ck": ["Log local0 ra file riêng", "Xoay mỗi ngày, giữ 7 bản", "Thử xoay thành công"]
+          },
+          {
+            "c": "108.3",
+            "t": "Máy chủ thư cơ bản",
+            "w": 3,
+            "e": "S",
+            "k": ["MTA là gì", "Bí danh và chuyển tiếp", "Hàng đợi thư"],
+            "m": ["newaliases", "mailq", "sendmail"],
+            "lt": "Thư gửi root không ai đọc",
+            "ck": ["Thư của root về tài khoản admin", "Hàng đợi trống", "Chuyển tiếp bằng .forward"]
+          },
+          {
+            "c": "108.4",
+            "t": "Quản lý máy in",
+            "w": 2,
+            "e": "V",
+            "k": ["CUPS", "Hàng đợi in"],
+            "m": ["lpr", "lpq", "lprm"],
+            "lt": "Hàng đợi in bị kẹt",
+            "ck": ["Lệnh in lỗi đã xóa", "Máy in PDF là mặc định", "In thử thành công"]
+          }
+        ]
+      },
+      {
+        "id": "109",
+        "n": "Mạng cơ bản",
+        "ls": [
+          {
+            "c": "109.1",
+            "t": "Nền tảng giao thức Internet",
+            "w": 4,
+            "e": "Q",
+            "k": ["IPv4, IPv6 và CIDR", "TCP, UDP và ICMP", "Các cổng thường gặp"],
+            "m": ["ipcalc", "getent"],
+            "lt": "Chia mạng cho 4 phòng ban",
+            "ck": [
+              "4 dải không chồng nhau",
+              "Đúng địa chỉ mạng và broadcast",
+              "Ghép đúng 12 cổng với dịch vụ"
+            ]
+          },
+          {
+            "c": "109.2",
+            "t": "Cấu hình mạng lâu dài",
+            "w": 4,
+            "e": "V",
+            "k": ["NetworkManager", "systemd-networkd", "Tên máy và /etc/hosts"],
+            "m": ["nmcli", "hostnamectl", "ip"],
+            "lt": "Đặt IP tĩnh cho máy chủ",
+            "ck": ["IP tĩnh còn sau khi khởi động lại", "Tên máy đúng", "Gateway và DNS đúng"]
+          },
+          {
+            "c": "109.3",
+            "t": "Xử lý sự cố mạng cơ bản",
+            "w": 4,
+            "e": "V",
+            "k": ["Kiểm tra theo từng lớp", "Cổng đang mở", "Bảng định tuyến"],
+            "m": ["ip", "ss", "ping", "traceroute", "nc"],
+            "lt": "Không vào được máy chủ cơ sở dữ liệu",
+            "ck": ["Tìm đúng lớp gặp lỗi", "Sửa tuyến bị sai", "Kết nối được cổng 5432"]
+          },
+          {
+            "c": "109.4",
+            "t": "Cấu hình DNS phía máy khách",
+            "w": 2,
+            "e": "S",
+            "k": ["resolv.conf", "Thứ tự tra cứu", "Tra bản ghi"],
+            "m": ["dig", "host", "getent"],
+            "lt": "Tên miền nội bộ không phân giải",
+            "ck": ["resolv.conf trỏ đúng máy chủ", "Tra được app.noi-bo", "hosts được ưu tiên trước DNS"]
+          }
+        ]
+      },
+      {
+        "id": "110",
+        "n": "Bảo mật",
+        "ls": [
+          {
+            "c": "110.1",
+            "t": "Kiểm tra an toàn hệ thống",
+            "w": 3,
+            "e": "S",
+            "k": ["Tìm file SUID", "Giới hạn tài nguyên", "Cấp quyền sudo tối thiểu"],
+            "m": ["find", "sudo", "visudo", "lsof", "ulimit"],
+            "lt": "Rà soát máy chủ vừa nhận bàn giao",
+            "ck": ["Gỡ SUID khỏi file lạ", "sudo chỉ cho đúng 1 lệnh", "Giới hạn số tiến trình"]
+          },
+          {
+            "c": "110.2",
+            "t": "Bảo vệ máy chủ",
+            "w": 3,
+            "e": "S",
+            "k": ["Tắt dịch vụ thừa", "Chặn đăng nhập tạm thời", "Mật khẩu shadow"],
+            "m": ["ss", "passwd"],
+            "lt": "Khóa máy để bảo trì",
+            "ck": [
+              "Người thường không đăng nhập được",
+              "Không còn dịch vụ telnet",
+              "Không có tài khoản thiếu mật khẩu"
+            ]
+          },
+          {
+            "c": "110.3",
+            "t": "Mã hóa dữ liệu",
+            "w": 4,
+            "e": "S",
+            "k": ["Khóa SSH và ssh-agent", "Đường hầm SSH", "Mã hóa và ký bằng GPG"],
+            "m": ["ssh-keygen", "ssh-agent", "gpg"],
+            "lt": "Đăng nhập không mật khẩu, gửi file mật",
+            "ck": ["Đăng nhập bằng khóa ed25519", "Mở được đường hầm tới cổng 8080", "File mã hóa và ký đúng"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "201",
+    "n": "LPIC-2, đề 201",
+    "d": "Kernel, khởi động, lưu trữ nâng cao, mạng và bảo trì",
+    "e": "201-450",
+    "topics": [
+      {
+        "id": "200",
+        "n": "Lập kế hoạch dung lượng",
+        "ls": [
+          {
+            "c": "200.1",
+            "t": "Đo và xử lý nghẽn tài nguyên",
+            "w": 6,
+            "e": "V",
+            "k": ["CPU, bộ nhớ, ổ đĩa và mạng", "Tìm điểm nghẽn", "Tiến trình chờ I/O"],
+            "m": ["iostat", "vmstat", "sar", "lsof", "ss"],
+            "lt": "Máy chủ chậm vào giờ cao điểm",
+            "ck": [
+              "Xác định đúng điểm nghẽn",
+              "Chỉ ra tiến trình gây nghẽn",
+              "Báo cáo có số liệu trước và sau"
+            ]
+          },
+          {
+            "c": "200.2",
+            "t": "Dự báo nhu cầu tài nguyên",
+            "w": 2,
+            "e": "V",
+            "k": ["Thu thập số liệu lâu dài", "Các công cụ giám sát"],
+            "m": ["collectd"],
+            "lt": "Khi nào ổ đĩa sẽ đầy?",
+            "ck": ["Số liệu được thu mỗi phút", "Ước tính đúng ngày đầy ổ"]
+          }
+        ]
+      },
+      {
+        "id": "201",
+        "n": "Linux kernel",
+        "ls": [
+          {
+            "c": "201.1",
+            "t": "Các thành phần của kernel",
+            "w": 2,
+            "e": "V",
+            "k": ["Mã nguồn và tài liệu", "Ảnh kernel và module"],
+            "m": ["uname", "xz"],
+            "lt": "Khám phá kernel đang chạy",
+            "ck": ["Ghi đúng phiên bản", "Chỉ đúng vị trí ảnh và module"]
+          },
+          {
+            "c": "201.2",
+            "t": "Biên dịch kernel",
+            "w": 3,
+            "e": "V",
+            "k": ["Cấu hình và biên dịch", "Cài module", "DKMS và initramfs"],
+            "m": ["make", "depmod", "dkms"],
+            "lt": "Tự biên dịch kernel tùy chỉnh",
+            "ck": [
+              "Máy khởi động bằng kernel mới",
+              "Kernel cũ vẫn chọn được",
+              "Tên phiên bản có hậu tố riêng"
+            ]
+          },
+          {
+            "c": "201.3",
+            "t": "Quản lý kernel khi đang chạy",
+            "w": 4,
+            "e": "V",
+            "k": ["Tham số module", "sysctl", "Quy tắc udev"],
+            "m": ["modprobe", "modinfo", "sysctl", "udevadm"],
+            "lt": "Bật chuyển tiếp IP và đặt tên thiết bị",
+            "ck": ["ip_forward bật lâu dài", "Quy tắc udev tạo đúng liên kết", "Module bị chặn không nạp"]
+          }
+        ]
+      },
+      {
+        "id": "202",
+        "n": "Khởi động hệ thống",
+        "ls": [
+          {
+            "c": "202.1",
+            "t": "Tùy biến khởi động hệ thống",
+            "w": 3,
+            "e": "V",
+            "k": ["Đơn vị systemd", "Ghi đè cấu hình", "SysVinit"],
+            "m": ["systemctl", "systemd-delta"],
+            "lt": "Viết dịch vụ cho ứng dụng nội bộ",
+            "ck": ["Dịch vụ tự chạy khi khởi động", "Tự bật lại sau khi lỗi", "Ghi đè không sửa file gốc"]
+          },
+          {
+            "c": "202.2",
+            "t": "Cứu hệ thống không khởi động",
+            "w": 4,
+            "e": "V",
+            "k": ["Dòng lệnh GRUB", "Chế độ cứu hộ", "Sửa EFI và initramfs"],
+            "m": ["grub-install", "efibootmgr", "fsck"],
+            "lt": "Máy kẹt ở grub rescue",
+            "ck": ["Máy khởi động lại được", "GRUB cài lại đúng ổ", "Không mất dữ liệu"]
+          },
+          {
+            "c": "202.3",
+            "t": "Các trình khởi động khác",
+            "w": 2,
+            "e": "Q",
+            "k": ["SYSLINUX và ISOLINUX", "Khởi động qua mạng PXE", "systemd-boot và U-Boot"],
+            "m": ["syslinux", "extlinux"],
+            "lt": "Thiết kế cài máy qua mạng",
+            "ck": ["Sắp đúng thứ tự PXE", "Chọn đúng trình khởi động cho 4 thiết bị"]
+          }
+        ]
+      },
+      {
+        "id": "203",
+        "n": "Hệ thống file và thiết bị",
+        "ls": [
+          {
+            "c": "203.1",
+            "t": "Vận hành hệ thống file",
+            "w": 4,
+            "e": "V",
+            "k": ["fstab và swap", "Đơn vị mount của systemd", "Đồng bộ dữ liệu"],
+            "m": ["mount", "swapon", "blkid", "sync"],
+            "lt": "Thêm swap khi đang chạy",
+            "ck": ["Swap 1 GB đang hoạt động", "Còn sau khi khởi động lại", "Mọi ổ gắn bằng UUID"]
+          },
+          {
+            "c": "203.2",
+            "t": "Bảo trì hệ thống file",
+            "w": 3,
+            "e": "V",
+            "k": ["Kiểm tra ext4 và XFS", "Snapshot Btrfs", "Đọc SMART"],
+            "m": ["xfs_repair", "btrfs", "smartctl"],
+            "lt": "Khôi phục từ snapshot",
+            "ck": ["Khôi phục được file đã xóa", "XFS lỗi đã sửa", "Giải thích đúng chỉ số SMART"]
+          },
+          {
+            "c": "203.3",
+            "t": "Tùy chọn hệ thống file nâng cao",
+            "w": 2,
+            "e": "V",
+            "k": ["Tự gắn bằng AutoFS", "Tạo ảnh ISO", "Mã hóa ổ với LUKS"],
+            "m": ["automount", "mkisofs", "cryptsetup"],
+            "lt": "Mã hóa ổ dữ liệu",
+            "ck": ["Ổ LUKS mở được bằng mật khẩu", "AutoFS tự gắn khi truy cập", "Ảnh ISO đọc được"]
+          }
+        ]
+      },
+      {
+        "id": "204",
+        "n": "Quản trị lưu trữ nâng cao",
+        "ls": [
+          {
+            "c": "204.1",
+            "t": "Cấu hình RAID",
+            "w": 3,
+            "e": "V",
+            "k": ["RAID 0, 1 và 5", "Theo dõi và thay ổ hỏng"],
+            "m": ["mdadm"],
+            "lt": "Thay ổ hỏng trong RAID 1",
+            "ck": ["RAID đồng bộ xong", "Ổ hỏng đã thay", "Dữ liệu còn nguyên"]
+          },
+          {
+            "c": "204.2",
+            "t": "Điều chỉnh truy cập thiết bị",
+            "w": 2,
+            "e": "V",
+            "k": ["Tham số ổ đĩa", "SSD và NVMe", "Kết nối iSCSI"],
+            "m": ["hdparm", "nvme", "fstrim", "iscsiadm"],
+            "lt": "Kết nối ổ từ máy chủ iSCSI",
+            "ck": ["Đăng nhập được target", "Ổ iSCSI xuất hiện", "Tự kết nối sau khi khởi động"]
+          },
+          {
+            "c": "204.3",
+            "t": "Quản lý ổ đĩa logic LVM",
+            "w": 3,
+            "e": "V",
+            "k": ["PV, VG và LV", "Mở rộng trực tuyến", "Snapshot"],
+            "m": ["pvcreate", "vgextend", "lvextend"],
+            "lt": "Mở rộng /data khi ổ đã đầy",
+            "ck": ["VG có thêm ổ mới", "LV tăng 2 GB", "/data không bị ngắt"]
+          }
+        ]
+      },
+      {
+        "id": "205",
+        "n": "Cấu hình mạng",
+        "ls": [
+          {
+            "c": "205.1",
+            "t": "Cấu hình mạng căn bản",
+            "w": 3,
+            "e": "V",
+            "k": ["Địa chỉ và định tuyến", "Bảng ARP", "Mạng không dây"],
+            "m": ["ip", "arp", "iw"],
+            "lt": "Một máy, hai mạng",
+            "ck": ["Hai giao diện đúng IP", "Tuyến tĩnh hoạt động", "Ping được cả hai mạng"]
+          },
+          {
+            "c": "205.2",
+            "t": "Cấu hình mạng nâng cao",
+            "w": 4,
+            "e": "V",
+            "k": ["Nhiều đường ra", "Bắt gói tin", "Quét cổng trong lab"],
+            "m": ["tcpdump", "nmap", "nc", "ss"],
+            "lt": "Gói tin đi đâu mất?",
+            "ck": ["File bắt gói có đúng luồng", "Chỉ ra máy chặn gói", "Sửa được tuyến về"]
+          },
+          {
+            "c": "205.3",
+            "t": "Xử lý sự cố mạng",
+            "w": 4,
+            "e": "V",
+            "k": ["Lỗi tên miền và định tuyến", "Đọc log mạng", "Kiểm soát truy cập"],
+            "m": ["mtr", "traceroute", "ss"],
+            "lt": "5 lỗi mạng trong một máy",
+            "ck": ["Sửa đủ 5 lỗi", "Truy cập được web nội bộ", "Ghi lại nguyên nhân từng lỗi"]
+          }
+        ]
+      },
+      {
+        "id": "206",
+        "n": "Bảo trì hệ thống",
+        "ls": [
+          {
+            "c": "206.1",
+            "t": "Cài chương trình từ mã nguồn",
+            "w": 2,
+            "e": "S",
+            "k": ["Cấu hình, biên dịch và cài", "Áp bản vá"],
+            "m": ["configure", "make", "patch"],
+            "lt": "Biên dịch công cụ đã vá lỗi",
+            "ck": ["Bản vá áp thành công", "Cài vào /usr/local", "Chạy đúng phiên bản"]
+          },
+          {
+            "c": "206.2",
+            "t": "Sao lưu",
+            "w": 3,
+            "e": "S",
+            "k": ["Toàn phần, tăng dần và sai biệt", "Đồng bộ từ xa", "Thử khôi phục"],
+            "m": ["rsync", "tar", "dd"],
+            "lt": "Sao lưu tăng dần bằng rsync",
+            "ck": ["Lần hai chỉ chép phần đổi", "Khôi phục đúng một ngày cũ", "Giữ nguyên quyền file"]
+          },
+          {
+            "c": "206.3",
+            "t": "Thông báo cho người dùng",
+            "w": 1,
+            "e": "S",
+            "k": ["Thông báo trước và sau đăng nhập", "Gửi tin tới phiên đang mở"],
+            "m": ["wall"],
+            "lt": "Báo lịch bảo trì",
+            "ck": ["/etc/motd có lịch bảo trì", "/etc/issue có cảnh báo truy cập"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "202",
+    "n": "LPIC-2, đề 202",
+    "d": "DNS, web, chia sẻ file, thư điện tử và bảo mật máy chủ",
+    "e": "202-450",
+    "topics": [
+      {
+        "id": "207",
+        "n": "Máy chủ tên miền",
+        "ls": [
+          {
+            "c": "207.1",
+            "t": "Cấu hình DNS cơ bản",
+            "w": 3,
+            "e": "S",
+            "k": ["BIND 9", "DNS lưu tạm", "Điều khiển và ghi log"],
+            "m": ["named-checkconf", "rndc", "dig"],
+            "lt": "Dựng DNS lưu tạm cho nội bộ",
+            "ck": ["Phân giải qua 127.0.0.1", "Chỉ nội bộ được hỏi", "Cấu hình không lỗi"]
+          },
+          {
+            "c": "207.2",
+            "t": "Tạo và quản lý vùng DNS",
+            "w": 3,
+            "e": "S",
+            "k": ["Bản ghi A, MX, CNAME và NS", "Vùng ngược", "Số serial"],
+            "m": ["named-checkzone", "dig"],
+            "lt": "Tạo vùng cho cong-ty.test",
+            "ck": ["Bản ghi www và mail đúng", "Tra ngược đúng", "Serial tăng sau khi sửa"]
+          },
+          {
+            "c": "207.3",
+            "t": "Bảo vệ máy chủ DNS",
+            "w": 2,
+            "e": "S",
+            "k": ["Chạy với quyền hạn chế", "TSIG", "Ký DNSSEC"],
+            "m": ["dnssec-keygen", "dnssec-signzone"],
+            "lt": "Chặn chép vùng trái phép",
+            "ck": ["Chỉ chép vùng khi có khóa TSIG", "Vùng đã ký DNSSEC", "BIND không chạy bằng root"]
+          }
+        ]
+      },
+      {
+        "id": "208",
+        "n": "Dịch vụ HTTP",
+        "ls": [
+          {
+            "c": "208.1",
+            "t": "Cấu hình Apache cơ bản",
+            "w": 4,
+            "e": "S",
+            "k": ["Máy chủ ảo", "Giới hạn truy cập", "Log và module"],
+            "m": ["apachectl", "htpasswd"],
+            "lt": "Hai website trên một máy chủ",
+            "ck": ["Hai tên miền ra đúng trang", "/admin đòi mật khẩu", "Mỗi site có log riêng"]
+          },
+          {
+            "c": "208.2",
+            "t": "Apache với HTTPS",
+            "w": 3,
+            "e": "S",
+            "k": ["Tạo khóa và CSR", "Giao thức và bộ mã hóa", "SNI"],
+            "m": ["openssl", "a2enmod"],
+            "lt": "Bật HTTPS và tắt giao thức cũ",
+            "ck": ["HTTPS hoạt động", "Chỉ nhận TLS 1.2 trở lên", "HTTP tự chuyển sang HTTPS"]
+          },
+          {
+            "c": "208.3",
+            "t": "Proxy lưu tạm với Squid",
+            "w": 2,
+            "e": "S",
+            "k": ["Danh sách kiểm soát", "Xác thực", "Bộ nhớ đệm"],
+            "m": ["squid"],
+            "lt": "Giới hạn truy cập web theo nhóm",
+            "ck": ["Nhóm kế toán bị chặn mạng xã hội", "Lần tải sau lấy từ bộ đệm"]
+          },
+          {
+            "c": "208.4",
+            "t": "Nginx làm web và proxy ngược",
+            "w": 2,
+            "e": "S",
+            "k": ["Máy chủ web", "Proxy ngược", "Chuyển tiếp thông tin khách"],
+            "m": ["nginx"],
+            "lt": "Đặt Nginx trước ứng dụng",
+            "ck": ["Cổng 80 chuyển về ứng dụng 3000", "Ứng dụng nhận đúng IP khách", "File tĩnh do Nginx trả"]
+          }
+        ]
+      },
+      {
+        "id": "209",
+        "n": "Chia sẻ file",
+        "ls": [
+          {
+            "c": "209.1",
+            "t": "Máy chủ Samba",
+            "w": 5,
+            "e": "S",
+            "k": ["Chia sẻ và quyền", "Người dùng Samba", "Tham gia miền"],
+            "m": ["testparm", "smbpasswd", "smbclient"],
+            "lt": "Thư mục chung cho phòng kế toán",
+            "ck": ["Chỉ nhóm ketoan ghi được", "Khách chỉ đọc thư mục chung", "testparm không báo lỗi"]
+          },
+          {
+            "c": "209.2",
+            "t": "Máy chủ NFS",
+            "w": 3,
+            "e": "V",
+            "k": ["Xuất thư mục", "Ánh xạ root", "Gắn từ máy khách"],
+            "m": ["exportfs", "showmount", "nfsstat"],
+            "lt": "Chia sẻ /home cho 2 máy",
+            "ck": ["Máy khách gắn được", "root máy khách bị hạn chế", "Máy lạ bị từ chối"]
+          }
+        ]
+      },
+      {
+        "id": "210",
+        "n": "Quản lý máy khách mạng",
+        "ls": [
+          {
+            "c": "210.1",
+            "t": "Cấu hình DHCP",
+            "w": 2,
+            "e": "V",
+            "k": ["Dải cấp phát", "Địa chỉ cố định", "DHCP relay và radvd"],
+            "m": ["dhcpd"],
+            "lt": "Cấp IP tự động cho văn phòng",
+            "ck": ["Máy khách nhận IP trong dải", "Máy in luôn nhận cùng IP"]
+          },
+          {
+            "c": "210.2",
+            "t": "Xác thực với PAM",
+            "w": 3,
+            "e": "S",
+            "k": ["Các loại và cờ điều khiển", "Chính sách mật khẩu", "SSSD"],
+            "m": ["pam_unix", "pam_limits"],
+            "lt": "Khóa tài khoản sau 5 lần sai",
+            "ck": ["Mật khẩu tối thiểu 12 ký tự", "Khóa sau 5 lần sai", "root vẫn đăng nhập được tại máy"]
+          },
+          {
+            "c": "210.3",
+            "t": "Dùng LDAP từ máy khách",
+            "w": 2,
+            "e": "S",
+            "k": ["Tìm và lọc", "Thêm, xóa và đổi mật khẩu"],
+            "m": ["ldapsearch", "ldapadd", "ldappasswd"],
+            "lt": "Tra cứu và thêm nhân viên",
+            "ck": ["Lọc đúng phòng kỹ thuật", "Thêm được nhân viên mới"]
+          },
+          {
+            "c": "210.4",
+            "t": "Cấu hình máy chủ OpenLDAP",
+            "w": 4,
+            "e": "S",
+            "k": ["Cây thư mục và LDIF", "Quyền truy cập", "Sao lưu dữ liệu"],
+            "m": ["slapd", "slapadd", "slapcat"],
+            "lt": "Dựng danh bạ nhân viên",
+            "ck": ["Cây dc=cong-ty,dc=test đúng", "Người dùng chỉ sửa mật khẩu mình", "Sao lưu ra LDIF"]
+          }
+        ]
+      },
+      {
+        "id": "211",
+        "n": "Dịch vụ thư điện tử",
+        "ls": [
+          {
+            "c": "211.1",
+            "t": "Vận hành máy chủ thư",
+            "w": 4,
+            "e": "S",
+            "k": ["Cấu hình Postfix", "Tên miền ảo", "TLS cơ bản"],
+            "m": ["postconf", "postqueue"],
+            "lt": "Máy chủ thư cho tên miền ảo",
+            "ck": ["Nhận được thư cho 2 tên miền", "Không chuyển tiếp cho người lạ", "TLS đã bật"]
+          },
+          {
+            "c": "211.2",
+            "t": "Lọc và phân phối thư",
+            "w": 2,
+            "e": "S",
+            "k": ["Bộ lọc Sieve", "Trả lời tự động"],
+            "m": ["sievec"],
+            "lt": "Tự phân loại thư",
+            "ck": ["Hóa đơn vào thư mục riêng", "Thư vắng mặt gửi tự động"]
+          },
+          {
+            "c": "211.3",
+            "t": "Truy cập hộp thư",
+            "w": 2,
+            "e": "S",
+            "k": ["IMAP và POP3", "Cấu hình Dovecot"],
+            "m": ["doveadm", "doveconf"],
+            "lt": "Đọc thư qua IMAP",
+            "ck": ["Đăng nhập IMAPS được", "Không nhận mật khẩu khi chưa mã hóa"]
+          }
+        ]
+      },
+      {
+        "id": "212",
+        "n": "Bảo mật hệ thống",
+        "ls": [
+          {
+            "c": "212.1",
+            "t": "Cấu hình bộ định tuyến",
+            "w": 3,
+            "e": "V",
+            "k": ["NAT và chuyển cổng", "Lọc gói", "Lưu quy tắc"],
+            "m": ["iptables", "ip6tables", "sysctl"],
+            "lt": "Chia sẻ Internet và mở một cổng",
+            "ck": ["Mạng trong ra ngoài được", "Cổng 8080 về máy web", "Quy tắc còn sau khởi động lại"]
+          },
+          {
+            "c": "212.2",
+            "t": "Máy chủ FTP",
+            "w": 2,
+            "e": "S",
+            "k": ["Chủ động và bị động", "Người dùng ẩn danh", "Nhốt thư mục"],
+            "m": ["vsftpd"],
+            "lt": "FTP chỉ đọc cho đối tác",
+            "ck": ["Đối tác chỉ đọc được", "Không ra khỏi thư mục riêng", "Tắt đăng nhập ẩn danh"]
+          },
+          {
+            "c": "212.3",
+            "t": "Bảo mật SSH",
+            "w": 4,
+            "e": "S",
+            "k": ["Chỉ dùng khóa", "Giới hạn người dùng", "Chuyển tiếp cổng"],
+            "m": ["sshd", "ssh-keygen"],
+            "lt": "Siết chặt SSH mà không tự khóa mình",
+            "ck": ["root không đăng nhập được", "Mật khẩu đã tắt", "Chỉ nhóm ops được vào"]
+          },
+          {
+            "c": "212.4",
+            "t": "Công việc bảo mật",
+            "w": 3,
+            "e": "S",
+            "k": ["Theo dõi lỗ hổng", "Chặn dò mật khẩu", "Kiểm tra cổng"],
+            "m": ["fail2ban-client", "nmap", "nc"],
+            "lt": "Phát hiện và chặn dò mật khẩu",
+            "ck": ["IP dò mật khẩu bị đưa vào danh sách chặn", "Tìm ra cổng mở trái phép"]
+          },
+          {
+            "c": "212.5",
+            "t": "Mạng riêng ảo OpenVPN",
+            "w": 2,
+            "e": "V",
+            "k": ["Khóa và chứng chỉ", "Kết nối hai điểm"],
+            "m": ["openvpn"],
+            "lt": "Nối nhân viên từ xa vào nội bộ",
+            "ck": ["Đường hầm đã lên", "Truy cập được web nội bộ", "Thu hồi được một chứng chỉ"]
+          }
+        ]
+      }
+    ]
+  }
+]
